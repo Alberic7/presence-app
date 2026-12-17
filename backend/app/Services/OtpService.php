@@ -2,77 +2,62 @@
 
 namespace App\Services;
 
+use App\Models\OtpCode;
 use App\Models\User;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 class OtpService
 {
-    private const DUREE_MINUTES = 5;
-    private const ESSAIS_MAX = 5;
-    private const DELAI_RENVOI_SECONDES = 60;
-
-    /** Envoie un code par e-mail. Retourne false si un code vient d'être envoyé. */
+    /** Retourne false si un code a été envoyé il y a moins d'une minute. */
     public function envoyer(User $user, int $seanceId): bool
     {
-        $cle = $this->cle($user->id, $seanceId);
+        $cle = ['user_id' => $user->id, 'seance_id' => $seanceId];
+        $ancien = OtpCode::where($cle)->first();
 
-        if (! Cache::add("$cle:renvoi", true, self::DELAI_RENVOI_SECONDES)) {
+        if ($ancien && $ancien->updated_at->gt(now()->subMinute())) {
             return false;
         }
 
         $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $expire = now()->addMinutes(self::DUREE_MINUTES);
 
-        Cache::put($cle, ['hash' => Hash::make($code), 'essais' => 0, 'expire' => $expire], $expire);
+        $otp = OtpCode::updateOrCreate($cle, [
+            'code_hash' => Hash::make($code),
+            'essais' => 0,
+            'expire_a' => now()->addMinutes(5),
+            'verifie_a' => null,
+        ]);
 
         try {
-            Mail::raw(
-                "Votre code de présence : $code (valable " . self::DUREE_MINUTES . ' minutes).',
-                fn ($message) => $message->to($user->email)->subject('Code de présence')
-            );
+            Mail::raw("Votre code de présence : $code (valable 5 minutes).",
+                fn ($m) => $m->to($user->email)->subject('Code de présence'));
         } catch (Throwable $e) {
-            Cache::forget($cle);
-            Cache::forget("$cle:renvoi");
-            Log::error('otp.envoi_echoue', ['user_id' => $user->id, 'seance_id' => $seanceId, 'erreur' => $e->getMessage()]);
+            $otp->delete();
             throw $e;
         }
 
         return true;
     }
 
-    /** Code à usage unique, limité à ESSAIS_MAX tentatives. */
     public function verifier(User $user, int $seanceId, string $code): bool
     {
-        $cle = $this->cle($user->id, $seanceId);
+        return DB::transaction(function () use ($user, $seanceId, $code) {
+            $otp = OtpCode::where(['user_id' => $user->id, 'seance_id' => $seanceId])
+                ->lockForUpdate()->first();
 
-        // Verrou : empêche deux vérifications simultanées de contourner la limite.
-        return Cache::lock("$cle:verrou", 5)->block(3, function () use ($cle, $code, $user, $seanceId) {
-            $otp = Cache::get($cle);
-
-            if (! $otp || $otp['essais'] >= self::ESSAIS_MAX) {
+            if (! $otp || $otp->verifie_a || $otp->essais >= 5 || $otp->expire_a->isPast()) {
                 return false;
             }
 
-            if (! Hash::check($code, $otp['hash'])) {
-                $otp['essais']++;
-                Cache::put($cle, $otp, $otp['expire']);
-                Log::warning('otp.code_invalide', ['user_id' => $user->id, 'seance_id' => $seanceId, 'essais' => $otp['essais']]);
-
+            if (! Hash::check($code, $otp->code_hash)) {
+                $otp->increment('essais');
                 return false;
             }
 
-            Cache::forget($cle);
-
+            $otp->update(['verifie_a' => now()]);
             return true;
         });
-    }
-
-    private function cle(int $userId, int $seanceId): string
-    {
-        return "otp:$userId:$seanceId";
     }
 }

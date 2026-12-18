@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AuditLog;
 use Illuminate\Foundation\Http\FormRequest;
 
 class PointageRequest extends FormRequest
@@ -10,6 +11,13 @@ class PointageRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->route('seance')->cours->etudiants()->whereKey($this->user()->id)->exists();
+    }
+
+    protected function failedAuthorization(): void
+    {
+        AuditLog::refuserPointage($this->user()->id, $this->route('seance'), 'inscription');
+
+        parent::failedAuthorization();
     }
 
     public function rules(): array

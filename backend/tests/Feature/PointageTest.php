@@ -67,6 +67,11 @@ class PointageTest extends TestCase
         return $this->postJson("/api/seances/{$this->seance->id}/pointer", $champs + ['qr' => $qr] + self::POSITION, $entetes);
     }
 
+    private function assertRefusJournalise(string $motif): void
+    {
+        $this->assertDatabaseHas('audit_logs', ['action' => 'pointage.refuse', 'details->motif' => $motif]);
+    }
+
     public function test_pointage_reussi_puis_doublon_refuse(): void
     {
         $qr = $this->qr();
@@ -75,6 +80,7 @@ class PointageTest extends TestCase
         // Coin du campus le plus éloigné, à 94 m.
         $this->pointer($qr, ['latitude' => 6.3645672, 'longitude' => 2.4077273])->assertCreated();
         $this->pointer($qr)->assertConflict();
+        $this->assertRefusJournalise('doublon');
 
         $this->assertDatabaseCount('presences', 1);
         $this->assertDatabaseHas('audit_logs', ['user_id' => $etudiant->id, 'action' => 'pointage.accepte']);
@@ -89,8 +95,9 @@ class PointageTest extends TestCase
         $this->pointer($qr, ['latitude' => 6.3654738])->assertUnprocessable(); // environ 130 m
         $this->pointer($qr, ['precision' => 80])->assertUnprocessable();
         $this->pointer('PRESENCE:'.$this->seance->id.':faux')->assertUnprocessable();
-        $this->assertDatabaseHas('audit_logs', ['action' => 'pointage.refuse', 'details->motif' => 'qr']);
-        $this->assertDatabaseHas('audit_logs', ['action' => 'pointage.refuse', 'details->motif' => 'position']);
+        foreach (['appareil', 'qr', 'position'] as $motif) {
+            $this->assertRefusJournalise($motif);
+        }
 
         $this->connecter('etudiant2'); // téléphone déjà lié à etudiant1
         $this->postJson('/api/appareils', ['identifiant' => self::APPAREIL['X-Appareil-Id']])->assertForbidden();
@@ -145,6 +152,17 @@ class PointageTest extends TestCase
         $this->pointer($qr)->assertConflict();
     }
 
+    public function test_etudiant_non_inscrit_refuse_et_journalise(): void
+    {
+        $qr = $this->qr();
+        $etudiant = $this->etudiant();
+        $this->seance->cours->etudiants()->detach($etudiant->id);
+
+        $this->pointer($qr)->assertForbidden();
+        $this->assertRefusJournalise('inscription');
+        $this->assertDatabaseCount('presences', 0);
+    }
+
     public function test_pointage_refuse_apres_l_heure_de_fin(): void
     {
         $this->qr();
@@ -152,5 +170,6 @@ class PointageTest extends TestCase
         $this->travelTo($this->seance->fin->copy()->addMinute());
 
         $this->pointer('peu importe')->assertConflict();
+        $this->assertRefusJournalise('seance');
     }
 }

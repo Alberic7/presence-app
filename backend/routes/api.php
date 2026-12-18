@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CoursController;
 use App\Http\Controllers\Api\EtudiantController;
+use App\Http\Controllers\Api\ExportPresenceController;
 use App\Http\Controllers\Api\ImportEmploiTempsController;
 use App\Http\Controllers\Api\SalleController;
 use App\Models\Filiere;
@@ -22,6 +23,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::middleware('role:admin,enseignant')->group(function () use ($cours) {
             Route::apiResource('cours', CoursController::class)->only(['index', 'show'])->parameters($cours);
             Route::apiResource('salles', SalleController::class)->only(['index', 'show']);
+            Route::get('export/seances/{seance}', [ExportPresenceController::class, 'show']);
         });
 
         Route::middleware('role:admin')->group(function () use ($cours) {

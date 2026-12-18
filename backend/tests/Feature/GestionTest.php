@@ -29,7 +29,7 @@ class GestionTest extends TestCase
 
     private function connecter(string $email): void
     {
-        Sanctum::actingAs($this->user($email));
+        Sanctum::actingAs($this->user($email), ['*']);
     }
 
     public function test_acces_par_role(): void

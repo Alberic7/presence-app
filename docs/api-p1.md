@@ -46,6 +46,13 @@ Première ligne du fichier, avec ou sans accents :
 - Réimporter met à jour les cours et les créneaux de même jour et même heure de début. Les anciens créneaux absents du
   fichier ne sont pas supprimés.
 
+## Export des présences
+
+`GET /export/seances/{id}?format=pdf` ou `?format=csv` (admin, ou enseignant du cours). La réponse est le fichier à
+télécharger : tous les étudiants inscrits, présents ou absents, avec l'heure de pointage.
+
+Les heures sont affichées dans le fuseau `FUSEAU_AFFICHAGE` du `.env` (`Africa/Lagos`, UTC+1, par défaut).
+
 ## Erreurs
 
 | Code | Signification |

@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Les dates sont enregistrées en UTC et affichées dans ce fuseau dans les exports.
+    'fuseau_affichage' => env('FUSEAU_AFFICHAGE', 'Africa/Lagos'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

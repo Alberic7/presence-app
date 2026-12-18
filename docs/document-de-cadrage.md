@@ -79,7 +79,7 @@ Un pointage est accepté **uniquement si toutes les conditions suivantes sont vr
 6. Appareil enregistré pour ce compte (ID appareil + signature de la requête).
 7. Aucun pointage déjà enregistré pour cette séance.
 
-Si une condition échoue, le pointage est refusé ou marqué « suspect » pour contrôle par l'enseignant, et l'événement est journalisé.
+Si une condition échoue, le pointage est refusé ou marqué « suspect » pour contrôle par l'enseignant, et l'événement est journalisé avec son motif (`appareil`, `inscription`, `seance`, `qr`, `position` ou `doublon`).
 
 ### Mesures retenues
 
@@ -184,6 +184,8 @@ Modèle de fichier d'import : `code_cours | intitulé | filière | enseignant_em
 - Les trois routes « À faire » ci-dessus.
 - La signature de la requête : seul l'identifiant de l'appareil est vérifié.
 - Le statut « suspect » : un pointage non conforme est toujours refusé et journalisé.
+- L'heure de début : un enseignant peut ouvrir sa séance en avance, et le pointage fonctionne alors avant le début du cours. L'heure de fin, elle, est contrôlée.
+- La liste `GET /seances` ne montre que les séances non terminées de l'enseignant ou de l'étudiant connecté. L'administrateur n'y voit rien, alors qu'il a besoin du numéro d'une séance pour l'exporter.
 
 ## 10. Planning (7 jours)
 

@@ -14,7 +14,9 @@ class PointageService
 
     public function pointer(User $user, Seance $seance, array $data): Presence
     {
-        abort_unless($seance->estEnCours(), 409, "La séance n'est pas ouverte.");
+        if (! $seance->estEnCours()) {
+            $this->refuser($user, $seance, 'seance', "La séance n'est pas ouverte.", 409);
+        }
 
         if (! $this->qr->estValide($seance, $data['qr'])) {
             $this->refuser($user, $seance, 'qr', 'QR code invalide ou expiré. Scannez celui affiché maintenant.');
@@ -31,21 +33,19 @@ class PointageService
             ['seance_id' => $seance->id, 'etudiant_id' => $user->id],
             Arr::only($data, ['latitude', 'longitude', 'precision']) + ['pointee_a' => now()]
         );
-        abort_unless($presence->wasRecentlyCreated, 409, 'Présence déjà enregistrée.');
 
-        $this->journal($user, 'pointage.accepte', ['seance_id' => $seance->id]);
+        if (! $presence->wasRecentlyCreated) {
+            $this->refuser($user, $seance, 'doublon', 'Présence déjà enregistrée.', 409);
+        }
+
+        AuditLog::accepterPointage($user->id, $seance);
 
         return $presence;
     }
 
-    private function refuser(User $user, Seance $seance, string $motif, string $message): never
+    private function refuser(User $user, Seance $seance, string $motif, string $message, int $statut = 422): never
     {
-        $this->journal($user, 'pointage.refuse', ['seance_id' => $seance->id, 'motif' => $motif]);
-        abort(422, $message);
-    }
-
-    private function journal(User $user, string $action, array $details): void
-    {
-        AuditLog::create(['user_id' => $user->id, 'action' => $action, 'details' => $details, 'ip' => request()->ip()]);
+        AuditLog::refuserPointage($user->id, $seance, $motif);
+        abort($statut, $message);
     }
 }

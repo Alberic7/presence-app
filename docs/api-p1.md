@@ -53,6 +53,20 @@ télécharger : tous les étudiants inscrits, présents ou absents, avec l'heure
 
 Les heures sont affichées dans le fuseau `FUSEAU_AFFICHAGE` du `.env` (`Africa/Lagos`, UTC+1, par défaut).
 
+## Tableaux de bord
+
+| Route | Rôle | `indicateurs` | Graphiques |
+|---|---|---|---|
+| `GET /dashboard/etudiant` | étudiant | `cours_suivis`, `seances_terminees`, `presences`, `absences`, `taux_presence` | `par_cours` |
+| `GET /dashboard/enseignant` | enseignant (ses cours) | `cours`, `etudiants`, `seances_terminees`, `taux_presence` | `par_cours`, `dernieres_seances` (10 au plus) |
+| `GET /dashboard/admin` | admin | `etudiants`, `enseignants`, `cours`, `taux_presence`, `pointages_refuses` (7 jours) | `par_filiere`, `presences_par_jour` (7 jours) |
+
+- `par_cours` : `{ id, code, intitule, attendues, presences, taux }`. `par_filiere` : `{ id, nom, attendues, presences, taux }`.
+- `dernieres_seances` : `{ id, code, debut, attendues, presences, taux }`, de la plus ancienne à la plus récente, `debut` en UTC.
+- `presences_par_jour` : `{ date, presences }`, jours sans pointage compris.
+- Les taux sont en %. Ils valent `null` tant qu'aucune séance n'est terminée : prévoir l'affichage « – ».
+- Une séance compte quand l'enseignant l'a ouverte, puis fermée, ou que son heure de fin est passée.
+
 ## Erreurs
 
 | Code | Signification |

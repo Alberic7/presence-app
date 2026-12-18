@@ -37,7 +37,7 @@ class GestionTest extends TestCase
         $this->getJson('/api/cours')->assertUnauthorized();
 
         $this->connecter('etudiant1');
-        foreach (['cours', 'salles', 'etudiants'] as $route) {
+        foreach (['cours', 'salles', 'etudiants', 'filieres', 'enseignants'] as $route) {
             $this->getJson("/api/$route")->assertForbidden();
         }
 
@@ -52,6 +52,8 @@ class GestionTest extends TestCase
 
         $this->connecter('admin');
         $this->getJson('/api/cours')->assertOk()->assertJsonCount(3);
+        $this->getJson('/api/filieres')->assertOk()->assertJsonCount(2);
+        $this->getJson('/api/enseignants')->assertOk()->assertJsonCount(2);
     }
 
     public function test_gestion_des_salles(): void

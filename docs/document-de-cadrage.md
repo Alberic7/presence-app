@@ -12,6 +12,7 @@
 - Zone de pointage **fixe : 120 m autour de l'ENEAM**, pour toutes les salles.
 - La partie serveur du QR et de l'OTP à la connexion passe de P2 à **P1**.
 - Le contrat d'API correspond aux routes réellement codées, avec leur état.
+- Vérification locale sur le téléphone : **empreinte, visage ou code de déverrouillage**, et non plus l'empreinte seule.
 
 ## 1. Contexte et problématique
 
@@ -23,7 +24,7 @@ L'appel manuel et les feuilles d'émargement sont lents et facilement fraudés :
 
 **Objectifs spécifiques**
 
-- Vérifier la présence par code QR, géolocalisation, empreinte digitale et double facteur.
+- Vérifier la présence par code QR, géolocalisation, vérification locale (empreinte, visage ou code du téléphone) et double facteur.
 - Empêcher les fraudes courantes (faux GPS, deuxième téléphone, pointage hors créneau, doublon, photo du QR).
 - Importer les emplois du temps, exporter les listes de présences, fournir un tableau de bord.
 - Tracer chaque pointage (journal d'audit).
@@ -36,7 +37,7 @@ L'appel manuel et les feuilles d'émargement sont lents et facilement fraudés :
 2. Données de base : filières, cours, salles (avec coordonnées GPS), étudiants, inscriptions.
 3. Import des emplois du temps par fichier CSV/Excel à modèle fixe.
 4. Séances de présence : ouverture et clôture par l'enseignant, affichage du code QR.
-5. Pointage étudiant sécurisé : code QR + géolocalisation + biométrie + appareil enregistré.
+5. Pointage étudiant sécurisé : code QR + géolocalisation + vérification locale + appareil enregistré.
 6. Consultation : liste des présences par séance, historique de l'étudiant.
 7. Export des listes de présences (PDF et CSV).
 8. Tableau de bord minimal par rôle (3 à 5 indicateurs, 1 à 2 graphiques).
@@ -45,7 +46,7 @@ L'appel manuel et les feuilles d'émargement sont lents et facilement fraudés :
 ### Exclu (cité en perspectives)
 
 - Justificatifs d'absence, notifications push, alertes de seuil d'absences.
-- Détection avancée de faux GPS, reconnaissance faciale, lecteur d'empreintes matériel.
+- Détection avancée de faux GPS, reconnaissance faciale faite par le serveur, lecteur d'empreintes matériel.
 - Import en masse des étudiants, emploi du temps depuis PDF ou image.
 - Mode hors-ligne.
 
@@ -55,14 +56,14 @@ L'appel manuel et les feuilles d'émargement sont lents et facilement fraudés :
 |---|---|
 | Administrateur | Gérer cours, salles, étudiants ; importer l'emploi du temps ; tableau de bord global ; exports |
 | Enseignant | Ouvrir/clôturer une séance ; **afficher le code QR** ; voir les présences en direct ; repérer les pointages « suspects » ; exporter ; tableau de bord de ses cours |
-| Étudiant | Se connecter (mot de passe + OTP) ; pointer (**QR**, GPS et biométrie) ; consulter son historique et son assiduité |
+| Étudiant | Se connecter (mot de passe + OTP) ; pointer (**QR**, GPS et vérification locale) ; consulter son historique et son assiduité |
 
 ### Déroulement d'un pointage
 
 1. L'enseignant ouvre la séance. Son écran (téléphone ou projecteur) affiche un code QR qui change toutes les 2 minutes.
 2. L'étudiant se connecte avec son mot de passe, puis le code reçu par e-mail.
 3. Il choisit le cours et scanne le code QR.
-4. Le téléphone relève sa position et demande son empreinte.
+4. Le téléphone relève sa position et demande à l'étudiant son empreinte, son visage ou le code du téléphone.
 5. Le serveur vérifie toutes les règles ci-dessous, puis confirme la présence.
 
 ## 5. Exigences de sécurité
@@ -85,8 +86,8 @@ Si une condition échoue, le pointage est refusé ou marqué « suspect » pour 
 
 - Mots de passe hachés (bcrypt/Argon2), jetons d'API (Laravel Sanctum), verrouillage après échecs répétés.
 - OTP à 6 chiffres envoyé par e-mail, valable 5 minutes, bloqué après 5 erreurs. Avant sa vérification, le jeton de l'étudiant ne donne accès à rien d'autre.
-- Code QR renouvelé toutes les 2 minutes. L'ancien reste accepté 30 secondes, le temps de vérifier position et empreinte. Il ne doit pas être imprimé.
-- Biométrie via l'API native du téléphone (`local_auth`) : aucun gabarit d'empreinte n'est stocké sur le serveur.
+- Code QR renouvelé toutes les 2 minutes. L'ancien reste accepté 30 secondes, le temps de vérifier la position et l'identité. Il ne doit pas être imprimé.
+- Vérification locale par le téléphone (`local_auth`) : empreinte, visage ou code de déverrouillage. Tout reste sur le téléphone, le serveur ne reçoit et ne stocke aucune de ces données.
 - Un appareil par compte ; tout changement est soumis à validation de l'administrateur.
 - Rôles et autorisations (un enseignant n'accède qu'à ses cours).
 - Validation des entrées, limitation de débit, HTTPS.
@@ -96,8 +97,9 @@ Si une condition échoue, le pointage est refusé ou marqué « suspect » pour 
 
 - Le GPS en salle fermée est imprécis. La zone couvre donc tout l'établissement (coins du campus à 94 m au plus, rayon de 120 m) : elle prouve la présence à l'ENEAM, pas dans la salle. C'est le code QR qui rattache l'étudiant à la salle.
 - Une photo du QR envoyée à un ami sur le campus peut fonctionner pendant 2 min 30 au plus.
-- `local_auth` confirme l'identité du propriétaire du téléphone, mais ne compare pas l'empreinte côté serveur : le lien étudiant-appareil repose sur l'enregistrement de l'appareil.
-- Téléphone sans capteur : solution de repli (validation par l'enseignant).
+- La vérification locale se fait uniquement dans l'application : le serveur ne peut pas la contrôler. Il vérifie que le téléphone est celui enregistré pour l'étudiant.
+- Le code du téléphone peut être confié à un ami, contrairement à l'empreinte. On l'accepte pour ne pas bloquer les téléphones sans capteur.
+- Téléphone sans aucun verrouillage : l'étudiant doit d'abord définir un code dans les réglages de son téléphone.
 
 ## 6. Choix techniques
 
@@ -146,9 +148,10 @@ Le code QR n'a pas de table : le serveur le calcule et le vérifie avec sa clé 
 ### P3 – Zyadath : Flutter base et espace étudiant
 
 - `main.dart`, `core/` (api_client, secure_storage, constants, router).
-- Services : auth, location (geolocator), biometric (local_auth), device, pointage, **lecture du QR (mobile_scanner)**.
+- Services : auth, location (geolocator), vérification locale (local_auth), device, pointage, **lecture du QR (mobile_scanner)**.
 - Modèles : user, seance, presence.
-- Écrans : login, OTP **(juste après le login)**, accueil étudiant, pointage (**QR**, puis GPS, puis biométrie, puis envoi), historique, tableau de bord étudiant.
+- Écrans : login, OTP **(juste après le login)**, accueil étudiant, pointage (**QR**, puis GPS, puis vérification locale, puis envoi), historique, tableau de bord étudiant.
+- **Vérification locale avec `local_auth`**, juste avant l'envoi du pointage : accepter l'empreinte, le visage ou le code du téléphone, donc ne pas se limiter à la biométrie (laisser `biometricOnly` à `false`). Si elle échoue ou est annulée, ne rien envoyer. Aucun changement au backend.
 - **À livrer dès le jour 1 : `core/` et le login**, pour débloquer P4.
 
 ### P4 – Saandiyath : Flutter enseignant/admin et documents
@@ -192,11 +195,11 @@ Modèle de fichier d'import : `code_cours | intitulé | filière | enseignant_em
 | Jours | Objectifs |
 |---|---|
 | 1-2 | Migrations fusionnées, login fonctionnel, `DemoSeeder`, squelette Flutter, contrat d'API figé |
-| 3-4 | Séance + pointage de bout en bout, puis QR, biométrie, OTP et vérification de distance |
+| 3-4 | Séance + pointage de bout en bout, puis QR, vérification locale, OTP et vérification de distance |
 | 5 | Consultation, import, export, tableau de bord ; tests sur vrais téléphones |
 | 6-7 | Correction des bogues, scénario de démonstration, rapport, captures d'écran |
 
-**Points de synchronisation :** fin J1 (base + login), fin J3 (pointage complet même sans biométrie ni OTP), fin J5 (tout intégré).
+**Points de synchronisation :** fin J1 (base + login), fin J3 (pointage complet même sans vérification locale ni OTP), fin J5 (tout intégré).
 
 **Ordre de priorité en cas de retard :** 1) pointage sécurisé, 2) import des emplois du temps, 3) export (CSV puis PDF), 4) tableau de bord réduit.
 
@@ -209,7 +212,7 @@ Modèle de fichier d'import : `code_cours | intitulé | filière | enseignant_em
 
 ## 12. Scénario de démonstration
 
-1. Pointage réussi (QR affiché, bonne position, bon appareil, OTP et biométrie valides).
+1. Pointage réussi (QR affiché, bonne position, bon appareil, OTP et vérification locale valides).
 2. Pointage refusé hors de la zone.
 3. Pointage refusé depuis un deuxième téléphone.
 4. Pointage refusé avec un ancien QR (photo prise plus de 2 min 30 avant).
@@ -222,7 +225,7 @@ Modèle de fichier d'import : `code_cours | intitulé | filière | enseignant_em
 |---|---|
 | Retard dû au délai d'une semaine | Périmètre figé, perspectives pour tout le reste |
 | Blocage front/back | Contrat d'API figé, `DemoSeeder` et login livrés tôt |
-| GPS ou biométrie instables sur émulateur | Tests sur vrais téléphones dès le jour 3 |
+| GPS ou vérification locale instables sur émulateur | Tests sur vrais téléphones dès le jour 3 |
 | E-mails OTP non reçus | Compte d'envoi (SMTP) configuré et testé avant la démonstration |
 | Conflits Git | Une branche par sujet, fusions fréquentes |
 | Rapport négligé | P4 rédige en parallèle du code |

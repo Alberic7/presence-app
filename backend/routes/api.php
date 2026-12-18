@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CoursController;
 use App\Http\Controllers\Api\EtudiantController;
+use App\Http\Controllers\Api\ImportEmploiTempsController;
 use App\Http\Controllers\Api\SalleController;
 use App\Models\Filiere;
 use App\Models\User;
@@ -32,6 +33,7 @@ Route::middleware('auth:sanctum')->group(function () {
             Route::get('filieres', fn () => Filiere::orderBy('nom')->get(['id', 'nom']));
             Route::get('enseignants', fn () => User::where('role', 'enseignant')->orderBy('name')->get(['id', 'name', 'email']));
 
+            Route::post('import/emploi-temps', [ImportEmploiTempsController::class, 'store']);
         });
     });
 });

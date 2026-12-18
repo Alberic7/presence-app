@@ -40,9 +40,9 @@ class DemoSeeder extends Seeder
 
         $plan = [
             // code, intitulé, filière, enseignant, salle, jour, début, fin, étudiants
-            ['INF101', 'Développement mobile', $info, $prof1, $salleA, 1, '08:00', '10:00', $etudiants],
-            ['INF102', 'Bases de données', $info, $prof1, $salleB, 3, '10:00', '12:00', $etudiants->take(6)],
-            ['RES201', 'Sécurité des réseaux', $reseaux, $prof2, $salleA, 5, '14:00', '16:00', $etudiants->skip(4)],
+            ['INF101', 'Développement mobile', $info, $prof1, $salleA, 1, '08:00:00', '10:00:00', $etudiants],
+            ['INF102', 'Bases de données', $info, $prof1, $salleB, 3, '10:00:00', '12:00:00', $etudiants->take(6)],
+            ['RES201', 'Sécurité des réseaux', $reseaux, $prof2, $salleA, 5, '14:00:00', '16:00:00', $etudiants->skip(4)],
         ];
 
         foreach ($plan as [$code, $intitule, $filiere, $prof, $salle, $jour, $debut, $fin, $inscrits]) {

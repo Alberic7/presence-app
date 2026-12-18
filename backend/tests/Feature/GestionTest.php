@@ -60,14 +60,14 @@ class GestionTest extends TestCase
     {
         $this->connecter('admin');
         $id = $this->postJson('/api/salles', ['nom' => 'C3', 'latitude' => 1.5, 'longitude' => 2.5])
-            ->assertCreated()->assertJsonPath('rayon', 50)->json('id');
+            ->assertCreated()->assertJsonPath('rayon', 120)->json('id');
 
         $this->putJson("/api/salles/$id", ['nom' => 'C3', 'rayon' => 30])->assertOk()->assertJsonPath('rayon', 30);
         $this->postJson('/api/salles', ['nom' => 'C3', 'latitude' => 95, 'longitude' => 2])
             ->assertUnprocessable()->assertJsonValidationErrors(['nom', 'latitude']);
         $this->postJson('/api/salles', ['nom' => 'D4', 'latitude' => 1.5])->assertUnprocessable()->assertJsonValidationErrors('longitude');
         $this->postJson('/api/salles', ['nom' => 'D4'])->assertCreated()
-            ->assertJsonPath('latitude', 6.3643047)->assertJsonPath('longitude', 2.4085315)->assertJsonPath('rayon', 50);
+            ->assertJsonPath('latitude', 6.3643047)->assertJsonPath('longitude', 2.4085315)->assertJsonPath('rayon', 120);
         $this->deleteJson("/api/salles/$id")->assertNoContent();
         $this->deleteJson('/api/salles/'.Salle::where('nom', 'Salle A1')->value('id'))->assertConflict();
     }

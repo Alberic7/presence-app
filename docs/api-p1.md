@@ -23,10 +23,12 @@ Chaque ressource suit le même schéma : `GET /x` (liste), `POST /x`, `GET /x/{i
 | Ressource | Lecture | Écriture | Champs |
 |---|---|---|---|
 | `/cours` | admin, enseignant (ses cours) | admin | `code`, `intitule`, `filiere_id`, `enseignant_id` |
-| `/salles` | admin, enseignant | admin | `nom`, et facultatifs : `latitude` avec `longitude` (ENEAM par défaut), `rayon` (10 à 200 m, 50 par défaut) |
+| `/salles` | admin, enseignant | admin | `nom`, et facultatifs : `latitude` avec `longitude` (ENEAM par défaut), `rayon` (10 à 200 m, 120 par défaut) |
 | `/etudiants` | admin | admin | `name`, `email`, `password` (8 caractères minimum), `cours_ids` (facultatif) |
 
 - `cours_ids` remplace toutes les inscriptions de l'étudiant. Si le champ est absent, elles ne changent pas.
+- La zone de pointage est fixe : 120 m autour de l'ENEAM pour toutes les séances (`config/presence.php`).
+  `POST /seances/{id}/ouvrir` n'a donc plus besoin de `latitude`, `longitude` ni `rayon`.
 - Changer le mot de passe d'un étudiant ferme ses connexions en cours.
 
 Listes de choix pour le formulaire de cours (admin) : `GET /filieres` et `GET /enseignants`.

@@ -1,4 +1,4 @@
-# API P1 : connexion, cours, salles, étudiants
+# API : connexion, pointage, gestion, import, export et tableaux de bord
 
 Toutes les routes commencent par `/api`. Envoyer `Accept: application/json` et, sauf pour `/login`,
 `Authorization: Bearer <token>`.
@@ -7,13 +7,39 @@ Toutes les routes commencent par `/api`. Envoyer `Accept: application/json` et, 
 
 | Route | Corps | Réponse |
 |---|---|---|
-| `POST /login` | `email`, `password` | `{ token, user }` |
+| `POST /login` | `email`, `password` | `{ token, otp_requis, user }` |
+| `POST /otp/verify` | `code` (6 chiffres) | `{ token, user }` : nouveau jeton, qui remplace le premier |
+| `POST /otp/send` | aucun | renvoie un code, au plus un par minute |
 | `POST /logout` | aucun | 204 |
 | `GET /me` | aucun | utilisateur connecté, avec `role` : `etudiant`, `enseignant` ou `admin` |
+
+**Étudiant** (`otp_requis: true`) : un code part par e-mail dès `/login`. Le premier jeton ne permet que `/otp/verify`,
+`/otp/send` et `/logout` ; les autres routes répondent 403. Garder ensuite le jeton renvoyé par `/otp/verify`.
+Le code est valable 5 minutes et bloqué après 5 erreurs. **Enseignant et admin** : le jeton de `/login` suffit.
+
+En développement (`MAIL_MAILER=log`), aucun e-mail ne part : le code est écrit dans `backend/storage/logs/laravel.log`.
 
 `POST /connexion`, l'ancien nom de `/login`, fonctionne encore.
 
 Après 5 échecs, le compte est bloqué 15 minutes pour l'adresse IP concernée (429).
+
+## Code QR et pointage
+
+| Route | Rôle | Corps | Réponse |
+|---|---|---|---|
+| `GET /seances` | étudiant, enseignant | aucun | séances en cours ou à venir de ses cours |
+| `POST /seances/{id}/ouvrir` | enseignant du cours | aucun | séance |
+| `GET /seances/{id}/qr` | enseignant du cours | aucun | `{ contenu, expire_dans }` |
+| `POST /seances/{id}/fermer` | enseignant du cours | aucun | séance |
+| `POST /appareils` | étudiant | `identifiant` | appareil lié au compte |
+| `POST /seances/{id}/pointer` | étudiant inscrit | `qr`, `latitude`, `longitude`, `precision`, et l'en-tête `X-Appareil-Id` | 201, présence |
+
+- **Enseignant (P4)** : transformer `contenu` en QR (`qr_flutter`), puis rappeler la route après `expire_dans` secondes
+  (120 au plus).
+- **Étudiant (P3)** : envoyer dans `qr` le texte scanné (`mobile_scanner`), sans le modifier. Un ancien QR reste accepté
+  30 secondes après le changement.
+- Refus du pointage : 403 (non inscrit ou appareil non reconnu), 409 (séance non ouverte ou terminée, présence déjà
+  enregistrée), 422 (QR invalide ou expiré, position hors zone ou précision de plus de 50 m).
 
 ## Gestion
 
@@ -74,9 +100,9 @@ Les heures sont affichées dans le fuseau `FUSEAU_AFFICHAGE` du `.env` (`Africa/
 | Code | Signification |
 |---|---|
 | 401 | Non connecté ou identifiants incorrects |
-| 403 | Rôle insuffisant |
+| 403 | Rôle insuffisant, ou code par e-mail pas encore vérifié |
 | 404 | Élément introuvable |
-| 409 | Suppression refusée : salle dans l'emploi du temps, cours avec séances, étudiant avec présences |
+| 409 | Action impossible dans l'état actuel, par exemple supprimer un cours qui a des séances |
 | 422 | Champs invalides, détail dans `errors` |
 | 429 | Trop de requêtes |
 

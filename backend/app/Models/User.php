@@ -32,4 +32,16 @@ class User extends Authenticatable
     }
 
     // "role" n'est volontairement pas dans Fillable : il se définit explicitement côté serveur.
+
+    /** Cours auxquels l'étudiant est inscrit. */
+    public function coursSuivis()
+    {
+        return $this->belongsToMany(Cours::class, 'inscriptions', 'etudiant_id', 'cours_id')->withTimestamps();
+    }
+
+    /** Cours donnés par l'enseignant. */
+    public function coursEnseignes()
+    {
+        return $this->hasMany(Cours::class, 'enseignant_id');
+    }
 }

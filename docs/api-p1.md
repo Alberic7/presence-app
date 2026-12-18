@@ -17,7 +17,7 @@ Toutes les routes commencent par `/api`. Envoyer `Accept: application/json` et, 
 `/otp/send` et `/logout` ; les autres routes répondent 403. Garder ensuite le jeton renvoyé par `/otp/verify`.
 Le code est valable 5 minutes et bloqué après 5 erreurs. **Enseignant et admin** : le jeton de `/login` suffit.
 
-En développement (`MAIL_MAILER=log`), aucun e-mail ne part : le code est écrit dans `backend/storage/logs/laravel.log`.
+En développement (`MAIL_MAILER=log`), aucun e-mail ne part : le code est écrit dans `backend/storage/logs/laravel.log`. Pour un envoi réel par Gmail, remplir `MAIL_USERNAME` et `MAIL_PASSWORD` (mot de passe d'application) dans `backend/.env`, puis mettre `MAIL_MAILER=smtp`. Ce fichier ne va jamais sur GitHub.
 
 `POST /connexion`, l'ancien nom de `/login`, fonctionne encore.
 

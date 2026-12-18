@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CoursController;
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\EtudiantController;
 use App\Http\Controllers\Api\ExportPresenceController;
 use App\Http\Controllers\Api\ImportEmploiTempsController;
@@ -18,6 +19,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('me', [AuthController::class, 'me']);
 
     Route::middleware('throttle:60,1')->group(function () {
+        foreach (['etudiant', 'enseignant', 'admin'] as $role) {
+            Route::get("dashboard/$role", [DashboardController::class, $role])->middleware("role:$role");
+        }
+
         $cours = ['cours' => 'cours']; // évite le singulier anglais "cour"
 
         Route::middleware('role:admin,enseignant')->group(function () use ($cours) {

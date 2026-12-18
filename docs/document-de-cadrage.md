@@ -85,7 +85,7 @@ Si une condition échoue, le pointage est refusé ou marqué « suspect » pour 
 ### Mesures retenues
 
 - Mots de passe hachés (bcrypt/Argon2), jetons d'API (Laravel Sanctum), verrouillage après échecs répétés.
-- OTP à 6 chiffres envoyé par e-mail, valable 5 minutes, bloqué après 5 erreurs. Avant sa vérification, le jeton de l'étudiant ne donne accès à rien d'autre.
+- OTP à 6 chiffres envoyé par e-mail depuis l'adresse du projet, demandé aux étudiants seulement, valable 5 minutes, bloqué après 5 erreurs. Avant sa vérification, le jeton de l'étudiant ne donne accès à rien d'autre.
 - Code QR renouvelé toutes les 2 minutes. L'ancien reste accepté 30 secondes, le temps de vérifier la position et l'identité. Il ne doit pas être imprimé.
 - Vérification locale par le téléphone (`local_auth`) : empreinte, visage ou code de déverrouillage. Tout reste sur le téléphone, le serveur ne reçoit et ne stocke aucune de ces données.
 - Un appareil par compte ; tout changement est soumis à validation de l'administrateur.
@@ -150,12 +150,13 @@ Le code QR n'a pas de table : le serveur le calcule et le vérifie avec sa clé 
 - `main.dart`, `core/` (api_client, secure_storage, constants, router).
 - Services : auth, location (geolocator), vérification locale (local_auth), device, pointage, **lecture du QR (mobile_scanner)**.
 - Modèles : user, seance, presence.
-- Écrans : login, OTP **(juste après le login)**, accueil étudiant, pointage (**QR**, puis GPS, puis vérification locale, puis envoi), historique, tableau de bord étudiant.
+- Écrans : login, OTP **(juste après le login, voir le guide de la section 9)**, accueil étudiant, pointage (**QR**, puis GPS, puis vérification locale, puis envoi), historique, tableau de bord étudiant.
 - **Vérification locale avec `local_auth`**, juste avant l'envoi du pointage : accepter l'empreinte, le visage ou le code du téléphone, donc ne pas se limiter à la biométrie (laisser `biometricOnly` à `false`). Si elle échoue ou est annulée, ne rien envoyer. Aucun changement au backend.
 - **À livrer dès le jour 1 : `core/` et le login**, pour débloquer P4.
 
 ### P4 – Saandiyath : Flutter enseignant/admin et documents
 
+- Connexion des enseignants et de l'administrateur : sans code e-mail (voir le guide de la section 9).
 - Écrans enseignant : accueil, ouvrir une séance, **affichage du QR (qr_flutter), redemandé au serveur à chaque expiration**, présences d'une séance, export, tableau de bord (fl_chart).
 - Écrans admin : import emploi du temps (file_picker), gestion cours, gestion étudiants, tableau de bord.
 - Services : seance, export, import, dashboard ; widgets : stat_card, presence_tile, chart_widgets.
@@ -181,6 +182,47 @@ Détail des champs et des réponses : `docs/api-p1.md`. Toutes les routes commen
 | CRUD `/cours`, `/salles`, `/etudiants` ; `GET /filieres`, `GET /enseignants` | P1 | Fait |
 
 Modèle de fichier d'import : `code_cours | intitulé | filière | enseignant_email | jour | heure_début | heure_fin | salle`. Les coordonnées GPS sont rattachées à la salle (ENEAM par défaut).
+
+### Guide pour le frontend : connexion et données de test
+
+**Pages de connexion**
+
+1. Page « Connexion » : adresse e-mail et mot de passe, envoyés à `POST /login`. La réponse contient `token`, `otp_requis` et `user` (avec `role`).
+2. Si `otp_requis` vaut `false` (enseignant, administrateur) : garder le jeton et ouvrir l'accueil du rôle.
+3. Si `otp_requis` vaut `true` (étudiant) : ouvrir la page « Code ». Le serveur vient d'envoyer un code à 6 chiffres à l'adresse de l'étudiant, depuis l'adresse Gmail du projet.
+4. Envoyer le code saisi à `POST /otp/verify`, avec le premier jeton dans l'en-tête `Authorization`. La réponse contient un **nouveau jeton** : il remplace le premier, qui ne marche plus.
+5. Garder le jeton final dans `flutter_secure_storage` et l'envoyer à chaque requête : `Authorization: Bearer <token>`, avec `Accept: application/json`.
+
+Le code est valable 5 minutes. Prévoir sur la page un bouton « Renvoyer le code » (`POST /otp/send`), utilisable une fois par minute, et un rappel de regarder dans les spams.
+
+| Réponse du serveur | Message à afficher |
+|---|---|
+| `401` sur `/login` | Adresse ou mot de passe incorrect |
+| `429` sur `/login` | Trop d'essais : compte bloqué 15 minutes après 5 échecs |
+| `422` sur `/otp/verify` | Code faux ou expiré. Après 5 erreurs, il faut en demander un nouveau |
+| `429` sur `/otp/send` | Attendre une minute avant de redemander un code |
+| `403` sur une autre route | Code pas encore validé, ou action interdite à ce rôle |
+| `401` sur une autre route | Jeton invalide : revenir à la page « Connexion » |
+
+**Envoi des e-mails** (réglé dans `backend/.env`, qui ne va jamais sur GitHub)
+
+- `MAIL_MAILER=log`, par défaut : aucun e-mail ne part, le code s'écrit dans `backend/storage/logs/laravel.log`. Cela suffit pour développer.
+- `MAIL_MAILER=smtp` : envoi réel par Gmail, avec `MAIL_USERNAME` (adresse du projet) et `MAIL_PASSWORD` (mot de passe d'application). Déjà configuré et testé sur le PC de Hénoc.
+
+**Comptes de démonstration**
+
+| Rôle | Adresse |
+|---|---|
+| Administrateur | `admin@example.com` |
+| Enseignants | `enseignant1@example.com`, `enseignant2@example.com` |
+| Étudiants, en mode `log` | `etudiant1@example.com` à `etudiant10@example.com` |
+| Étudiants, en mode `smtp` | l'adresse du projet avec `+etudiant1` à `+etudiant10` avant le `@`. Tous les codes arrivent dans la boîte du projet |
+
+Le mot de passe commun est dans `backend/database/seeders/DemoSeeder.php`. Choisir le mode d'envoi avant de créer les comptes.
+
+Une séance de démonstration dure 2 heures. Pour créer les comptes, ou de nouvelles séances quand les anciennes sont terminées, lancer depuis `backend` :
+
+    php artisan db:seed --class=DemoSeeder
 
 ### Écarts restants entre ce document et le code (P2)
 
@@ -226,7 +268,7 @@ Modèle de fichier d'import : `code_cours | intitulé | filière | enseignant_em
 | Retard dû au délai d'une semaine | Périmètre figé, perspectives pour tout le reste |
 | Blocage front/back | Contrat d'API figé, `DemoSeeder` et login livrés tôt |
 | GPS ou vérification locale instables sur émulateur | Tests sur vrais téléphones dès le jour 3 |
-| E-mails OTP non reçus | Compte d'envoi (SMTP) configuré et testé avant la démonstration |
+| E-mails OTP non reçus | Compte Gmail du projet configuré et testé ; regarder aussi les spams |
 | Conflits Git | Une branche par sujet, fusions fréquentes |
 | Rapport négligé | P4 rédige en parallèle du code |
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Cours;
+use App\Models\Salle;
 use App\Models\Seance;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
@@ -55,8 +56,10 @@ class AuthTest extends TestCase
 
     public function test_seeder_relancable_et_relations(): void
     {
+        Salle::query()->update(['latitude' => 48.8566, 'longitude' => 2.3522]);
         $this->seed(DemoSeeder::class);
 
+        $this->assertSame(2, Salle::where(['latitude' => 6.3643047, 'longitude' => 2.4085315, 'rayon' => 50])->count());
         $this->assertSame(13, User::count());
         $this->assertSame(3, Cours::count());
         $this->assertSame(3, Seance::count());

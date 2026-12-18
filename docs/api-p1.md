@@ -23,7 +23,7 @@ Chaque ressource suit le même schéma : `GET /x` (liste), `POST /x`, `GET /x/{i
 | Ressource | Lecture | Écriture | Champs |
 |---|---|---|---|
 | `/cours` | admin, enseignant (ses cours) | admin | `code`, `intitule`, `filiere_id`, `enseignant_id` |
-| `/salles` | admin, enseignant | admin | `nom`, `latitude`, `longitude`, `rayon` (facultatif, 10 à 200 m, 50 par défaut) |
+| `/salles` | admin, enseignant | admin | `nom`, et facultatifs : `latitude` avec `longitude` (ENEAM par défaut), `rayon` (10 à 200 m, 50 par défaut) |
 | `/etudiants` | admin | admin | `name`, `email`, `password` (8 caractères minimum), `cours_ids` (facultatif) |
 
 - `cours_ids` remplace toutes les inscriptions de l'étudiant. Si le champ est absent, elles ne changent pas.

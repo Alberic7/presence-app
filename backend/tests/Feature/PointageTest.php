@@ -14,7 +14,7 @@ class PointageTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const POSITION = ['latitude' => 48.8566, 'longitude' => 2.3522];
+    private const POSITION = ['latitude' => 6.3643047, 'longitude' => 2.4085315]; // ENEAM
 
     private const APPAREIL = 'telephone-1';
 
@@ -40,10 +40,11 @@ class PointageTest extends TestCase
         $this->postJson("$url/code/verifier", ['code' => $this->codeRecu()], $entetes)->assertOk();
 
         $this->postJson("$url/pointer", $position, ['X-Appareil-Id' => 'telephone-2'])->assertForbidden();
-        $this->postJson("$url/pointer", ['latitude' => 48.9] + $position, $entetes)->assertUnprocessable();
+        // Environ 60 m au nord : refusé. Environ 40 m : accepté plus bas.
+        $this->postJson("$url/pointer", ['latitude' => 6.3648443] + $position, $entetes)->assertUnprocessable();
         $this->assertDatabaseCount('presences', 0);
 
-        $this->postJson("$url/pointer", $position, $entetes)->assertCreated();
+        $this->postJson("$url/pointer", ['latitude' => 6.3646644] + $position, $entetes)->assertCreated();
         $this->postJson("$url/pointer", $position, $entetes)->assertForbidden(); // le code ne sert qu'une fois
         $this->assertDatabaseCount('presences', 1);
         $this->assertDatabaseHas('audit_logs', ['user_id' => $etudiant->id, 'action' => 'pointage.accepte']);

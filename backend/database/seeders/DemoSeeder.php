@@ -34,9 +34,10 @@ class DemoSeeder extends Seeder
         $info = Filiere::firstOrCreate(['nom' => 'Génie logiciel']);
         $reseaux = Filiere::firstOrCreate(['nom' => 'Réseaux et sécurité']);
 
-        // Coordonnées fictives : à remplacer par celles des vraies salles avant la démonstration.
-        $salleA = Salle::firstOrCreate(['nom' => 'Salle A1'], ['latitude' => 48.8566, 'longitude' => 2.3522, 'rayon' => 50]);
-        $salleB = Salle::firstOrCreate(['nom' => 'Salle B2'], ['latitude' => 48.8570, 'longitude' => 2.3530, 'rayon' => 50]);
+        // Toutes les salles sont à l'ENEAM ; une relance met à jour les anciennes coordonnées.
+        $position = config('presence');
+        $salleA = Salle::updateOrCreate(['nom' => 'Salle A1'], $position);
+        $salleB = Salle::updateOrCreate(['nom' => 'Salle B2'], $position);
 
         $plan = [
             // code, intitulé, filière, enseignant, salle, jour, début, fin, étudiants

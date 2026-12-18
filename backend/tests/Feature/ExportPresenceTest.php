@@ -39,7 +39,7 @@ class ExportPresenceTest extends TestCase
 
     private function connecter(string $email): void
     {
-        Sanctum::actingAs($this->user($email));
+        Sanctum::actingAs($this->user($email), ['*']);
     }
 
     private function exporter(string $format)

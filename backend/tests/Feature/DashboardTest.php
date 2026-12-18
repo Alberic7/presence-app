@@ -31,7 +31,7 @@ class DashboardTest extends TestCase
 
     private function dashboard(string $role, string $email)
     {
-        Sanctum::actingAs($this->user($email));
+        Sanctum::actingAs($this->user($email), ['*']);
 
         return $this->getJson("/api/dashboard/$role");
     }

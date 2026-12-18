@@ -16,7 +16,10 @@ class SalleController extends Controller
 
     public function store(Request $request)
     {
-        return response()->json(Salle::create($this->valider($request))->fresh(), 201);
+        // Sans coordonnées, la salle prend la position et le rayon de l'ENEAM.
+        $salle = Salle::create($this->valider($request) + config('presence'));
+
+        return response()->json($salle, 201);
     }
 
     public function show(Salle $salle)
@@ -46,8 +49,8 @@ class SalleController extends Controller
 
         return $request->validate([
             'nom' => [$requis, 'string', 'max:255', Rule::unique('salles')->ignore($salle)],
-            'latitude' => [$requis, 'numeric', 'between:-90,90'],
-            'longitude' => [$requis, 'numeric', 'between:-180,180'],
+            'latitude' => ['required_with:longitude', 'numeric', 'between:-90,90'],
+            'longitude' => ['required_with:latitude', 'numeric', 'between:-180,180'],
             'rayon' => ['sometimes', 'integer', 'between:10,200'],
         ]);
     }

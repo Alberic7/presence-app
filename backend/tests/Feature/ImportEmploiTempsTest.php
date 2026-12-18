@@ -25,7 +25,7 @@ class ImportEmploiTempsTest extends TestCase
     {
         parent::setUp();
         $this->seed(DemoSeeder::class);
-        Sanctum::actingAs(User::where('role', 'admin')->firstOrFail());
+        Sanctum::actingAs(User::where('role', 'admin')->firstOrFail(), ['*']);
     }
 
     private function csv(array $lignes, string $separateur = ';', ?string $encodage = null): UploadedFile
@@ -98,7 +98,7 @@ class ImportEmploiTempsTest extends TestCase
         $this->importer($this->csv([self::TITRES]))->assertUnprocessable();
         $this->importer(UploadedFile::fake()->createWithContent('edt.php', '<?php'))->assertUnprocessable();
 
-        Sanctum::actingAs(User::where('role', 'enseignant')->firstOrFail());
+        Sanctum::actingAs(User::where('role', 'enseignant')->firstOrFail(), ['*']);
         $this->importer($this->csv([self::TITRES, self::LIGNE]))->assertForbidden();
     }
 }

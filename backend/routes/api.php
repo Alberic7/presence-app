@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\EtudiantController;
 use App\Http\Controllers\Api\ExportPresenceController;
 use App\Http\Controllers\Api\ImportEmploiTempsController;
+use App\Http\Controllers\Api\OtpController;
 use App\Http\Controllers\Api\SalleController;
 use App\Models\Filiere;
 use App\Models\User;
@@ -16,9 +17,16 @@ Route::post('connexion', [AuthController::class, 'login'])->middleware('throttle
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('logout', [AuthController::class, 'logout']);
-    Route::get('me', [AuthController::class, 'me']);
 
-    Route::middleware('throttle:60,1')->group(function () {
+    // Seules routes ouvertes au jeton provisoire, avec logout.
+    Route::middleware('throttle:10,1')->group(function () {
+        Route::post('otp/send', [OtpController::class, 'envoyer']);
+        Route::post('otp/verify', [OtpController::class, 'verifier']);
+    });
+
+    Route::get('me', [AuthController::class, 'me'])->middleware('otp');
+
+    Route::middleware(['otp', 'throttle:60,1'])->group(function () {
         foreach (['etudiant', 'enseignant', 'admin'] as $role) {
             Route::get("dashboard/$role", [DashboardController::class, $role])->middleware("role:$role");
         }

@@ -15,6 +15,7 @@ class PointageRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'qr' => 'required|string|max:200',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
             'precision' => 'required|numeric|min:0',

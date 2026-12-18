@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureOtpVerified;
 use App\Models\User;
+use App\Services\OtpService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -15,7 +17,7 @@ class AuthController extends Controller
 
     private const VERROUILLAGE_SECONDES = 900;
 
-    public function login(Request $request)
+    public function login(Request $request, OtpService $otp)
     {
         $data = $request->validate([
             'email' => 'required|email',
@@ -39,8 +41,15 @@ class AuthController extends Controller
 
         RateLimiter::clear($cle);
 
+        // Étudiant : jeton provisoire, à compléter avec le code envoyé par e-mail.
+        $otpRequis = $user->role === 'etudiant';
+        if ($otpRequis) {
+            $otp->envoyer($user);
+        }
+
         return response()->json([
-            'token' => $user->createToken('mobile')->plainTextToken,
+            'token' => $user->createToken('mobile', $otpRequis ? [EnsureOtpVerified::PROVISOIRE] : ['*'])->plainTextToken,
+            'otp_requis' => $otpRequis,
             'user' => $user,
         ]);
     }

@@ -3,10 +3,11 @@
 namespace Tests\Feature;
 
 use App\Models\Cours;
+use App\Models\Seance;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -14,47 +15,142 @@ class PointageTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const POSITION = ['latitude' => 48.8566, 'longitude' => 2.3522];
+    private const POSITION = ['latitude' => 6.3643047, 'longitude' => 2.4085315, 'precision' => 10]; // ENEAM
 
-    private const APPAREIL = 'telephone-1';
+    private const APPAREIL = ['X-Appareil-Id' => 'telephone-1'];
 
-    public function test_pointage_de_bout_en_bout(): void
+    private Seance $seance;
+
+    protected function setUp(): void
     {
+        parent::setUp();
+        Carbon::setTestNow('2026-12-18 10:00:00'); // début exact d'une période de 2 minutes
         $this->seed(DemoSeeder::class);
-        $seance = Cours::where('code', 'INF101')->firstOrFail()->seances()->firstOrFail();
-        $url = "/api/seances/{$seance->id}";
-        $etudiant = User::where('email', 'etudiant1@example.com')->firstOrFail();
-
-        Sanctum::actingAs(User::where('email', 'enseignant1@example.com')->firstOrFail());
-        $this->postJson("$url/ouvrir", self::POSITION)->assertOk();
-
-        Sanctum::actingAs($etudiant);
-        $this->postJson("$url/code")->assertForbidden(); // appareil non enregistré
-        $this->postJson('/api/appareils', ['identifiant' => self::APPAREIL])->assertSuccessful();
-
-        $entetes = ['X-Appareil-Id' => self::APPAREIL];
-        $position = self::POSITION + ['precision' => 10];
-
-        $this->postJson("$url/pointer", $position, $entetes)->assertForbidden(); // code non vérifié
-        $this->postJson("$url/code", [], $entetes)->assertOk();
-        $this->postJson("$url/code/verifier", ['code' => $this->codeRecu()], $entetes)->assertOk();
-
-        $this->postJson("$url/pointer", $position, ['X-Appareil-Id' => 'telephone-2'])->assertForbidden();
-        $this->postJson("$url/pointer", ['latitude' => 48.9] + $position, $entetes)->assertUnprocessable();
-        $this->assertDatabaseCount('presences', 0);
-
-        $this->postJson("$url/pointer", $position, $entetes)->assertCreated();
-        $this->postJson("$url/pointer", $position, $entetes)->assertForbidden(); // le code ne sert qu'une fois
-        $this->assertDatabaseCount('presences', 1);
-        $this->assertDatabaseHas('audit_logs', ['user_id' => $etudiant->id, 'action' => 'pointage.accepte']);
-        $this->assertDatabaseHas('audit_logs', ['user_id' => $etudiant->id, 'action' => 'pointage.refuse']);
+        $this->seance = $this->seance('INF101');
     }
 
-    private function codeRecu(): string
+    private function seance(string $code): Seance
     {
-        $message = Mail::mailer()->getSymfonyTransport()->messages()->last()->getOriginalMessage();
-        preg_match('/\b\d{6}\b/', $message->getTextBody(), $resultat);
+        return Cours::where('code', $code)->firstOrFail()->seances()->firstOrFail();
+    }
 
-        return $resultat[0];
+    private function connecter(string $email): User
+    {
+        $user = User::where('email', "$email@example.com")->firstOrFail();
+        Sanctum::actingAs($user, ['*']);
+
+        return $user;
+    }
+
+    /** Ouvre la séance si besoin et retourne le contenu du QR affiché. */
+    private function qr(?Seance $seance = null): string
+    {
+        $seance ??= $this->seance;
+        $this->connecter('enseignant1');
+        if (! $seance->fresh()->ouverte_a) {
+            $this->postJson("/api/seances/{$seance->id}/ouvrir")->assertOk()->assertJsonPath('rayon', 120);
+        }
+
+        return $this->getJson("/api/seances/{$seance->id}/qr")->assertOk()->json('contenu');
+    }
+
+    private function etudiant(string $email = 'etudiant1'): User
+    {
+        $user = $this->connecter($email);
+        $this->postJson('/api/appareils', ['identifiant' => self::APPAREIL['X-Appareil-Id']])->assertSuccessful();
+
+        return $user;
+    }
+
+    private function pointer(string $qr, array $champs = [], array $entetes = self::APPAREIL)
+    {
+        return $this->postJson("/api/seances/{$this->seance->id}/pointer", $champs + ['qr' => $qr] + self::POSITION, $entetes);
+    }
+
+    public function test_pointage_reussi_puis_doublon_refuse(): void
+    {
+        $qr = $this->qr();
+        $etudiant = $this->etudiant();
+
+        // Coin du campus le plus éloigné, à 94 m.
+        $this->pointer($qr, ['latitude' => 6.3645672, 'longitude' => 2.4077273])->assertCreated();
+        $this->pointer($qr)->assertConflict();
+
+        $this->assertDatabaseCount('presences', 1);
+        $this->assertDatabaseHas('audit_logs', ['user_id' => $etudiant->id, 'action' => 'pointage.accepte']);
+    }
+
+    public function test_pointages_refuses(): void
+    {
+        $qr = $this->qr();
+        $this->etudiant();
+
+        $this->pointer($qr, [], ['X-Appareil-Id' => 'telephone-2'])->assertForbidden();
+        $this->pointer($qr, ['latitude' => 6.3654738])->assertUnprocessable(); // environ 130 m
+        $this->pointer($qr, ['precision' => 80])->assertUnprocessable();
+        $this->pointer('PRESENCE:'.$this->seance->id.':faux')->assertUnprocessable();
+        $this->assertDatabaseHas('audit_logs', ['action' => 'pointage.refuse', 'details->motif' => 'qr']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'pointage.refuse', 'details->motif' => 'position']);
+
+        $this->connecter('etudiant2'); // téléphone déjà lié à etudiant1
+        $this->postJson('/api/appareils', ['identifiant' => self::APPAREIL['X-Appareil-Id']])->assertForbidden();
+        $this->pointer($qr)->assertForbidden();
+        $this->assertDatabaseCount('presences', 0);
+    }
+
+    public function test_qr_change_toutes_les_deux_minutes(): void
+    {
+        $qr = $this->qr();
+        $this->getJson("/api/seances/{$this->seance->id}/qr")->assertJsonPath('expire_dans', 120);
+
+        $this->travel(119)->seconds();
+        $this->assertSame($qr, $this->qr());
+
+        $this->travel(1)->seconds();
+        $this->assertNotSame($qr, $this->qr());
+
+        $this->travel(30)->seconds(); // fin de la tolérance
+        $this->etudiant();
+        $this->pointer($qr)->assertUnprocessable();
+
+        $this->travel(-1)->seconds(); // scanné juste avant le changement
+        $this->pointer($qr)->assertCreated();
+    }
+
+    public function test_qr_d_une_autre_seance_refuse(): void
+    {
+        $this->qr();
+        $autre = $this->qr($this->seance('INF102'));
+        $this->etudiant();
+
+        $this->pointer($autre)->assertUnprocessable();
+    }
+
+    public function test_qr_reserve_a_l_enseignant_du_cours_et_a_la_seance_ouverte(): void
+    {
+        $url = "/api/seances/{$this->seance->id}/qr";
+
+        $this->connecter('enseignant1');
+        $this->getJson($url)->assertConflict();
+        $qr = $this->qr();
+        $this->connecter('enseignant2');
+        $this->getJson($url)->assertForbidden();
+        $this->connecter('etudiant1');
+        $this->getJson($url)->assertForbidden();
+
+        $this->connecter('enseignant1');
+        $this->postJson("/api/seances/{$this->seance->id}/fermer")->assertOk();
+        $this->getJson($url)->assertConflict();
+        $this->etudiant();
+        $this->pointer($qr)->assertConflict();
+    }
+
+    public function test_pointage_refuse_apres_l_heure_de_fin(): void
+    {
+        $this->qr();
+        $this->etudiant();
+        $this->travelTo($this->seance->fin->copy()->addMinute());
+
+        $this->pointer('peu importe')->assertConflict();
     }
 }

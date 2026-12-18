@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Seance;
+use App\Services\QrService;
 use Illuminate\Http\Request;
 
 class SeanceController extends Controller
@@ -30,18 +31,22 @@ class SeanceController extends Controller
     {
         abort_unless($seance->cours->enseignant_id === $request->user()->id, 403);
 
-        $data = $request->validate([
-            'latitude' => 'required|numeric|between:-90,90',
-            'longitude' => 'required|numeric|between:-180,180',
-            'rayon' => 'sometimes|integer|between:10,200',
-        ]);
-
+        // La zone est celle de l'établissement, jamais celle envoyée par le téléphone.
         $ouverte = Seance::whereKey($seance->id)->whereNull('ouverte_a')
-            ->update($data + ['ouverte_a' => now()]);
+            ->update(config('presence') + ['ouverte_a' => now()]);
 
         abort_unless($ouverte, 409, 'Séance déjà ouverte.');
 
         return $seance->fresh();
+    }
+
+    /** QR code à afficher en classe. L'application le redemande quand "expire_dans" secondes sont passées. */
+    public function qr(Request $request, Seance $seance, QrService $qr)
+    {
+        abort_unless($seance->cours->enseignant_id === $request->user()->id, 403);
+        abort_unless($seance->estEnCours(), 409, "La séance n'est pas ouverte.");
+
+        return $qr->generer($seance);
     }
 
     public function fermer(Request $request, Seance $seance)

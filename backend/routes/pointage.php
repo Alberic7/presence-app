@@ -14,6 +14,11 @@ Route::middleware(['auth:sanctum', 'otp', 'throttle:30,1'])->group(function () {
         Route::post('seances/{seance}/fermer', [SeanceController::class, 'fermer']);
     });
 
+    Route::get('seances/{seance}/presences', [\App\Http\Controllers\Api\PresenceController::class, 'parSeance'])
+        ->middleware('role:enseignant,admin');
+    Route::get('mes-presences', [\App\Http\Controllers\Api\PresenceController::class, 'miennes'])
+        ->middleware('role:etudiant');
+
     Route::middleware('role:etudiant')->group(function () {
         Route::post('appareils', [AppareilController::class, 'store']);
 

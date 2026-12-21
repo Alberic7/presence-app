@@ -1,41 +1,31 @@
-
 import '../core/api_client.dart';
-import '../core/api_constants.dart';
-import '../core/secure_storage_service.dart';
+import '../core/app_constants.dart';
 
 class StudentService {
   final ApiClient _apiClient;
-  final SecureStorageService _storage;
 
-  StudentService({
-    required ApiClient apiClient,
-    SecureStorageService? storage,
-  }) : _apiClient = apiClient,
-       _storage = storage ?? SecureStorageService();
+  StudentService({ApiClient? apiClient})
+      : _apiClient = apiClient ?? ApiClient();
 
   Future<Map<String, dynamic>> getProfile() async {
-    final token = await _storage.getToken();
-
-    if (token == null || token.isEmpty) {
-      throw Exception('Aucun utilisateur connecté.');
-    }
-
-    return await _apiClient.get(
-      ApiConstants.me,
-      token: token,
-    );
+    return _apiClient.get(AppConstants.meEndpoint);
   }
 
   Future<Map<String, dynamic>> getDashboard() async {
-    final token = await _storage.getToken();
+    return _apiClient.get(AppConstants.dashboardEtudiantEndpoint);
+  }
 
-    if (token == null || token.isEmpty) {
-      throw Exception('Aucun utilisateur connecté.');
-    }
+  Future<List<dynamic>> getSeances() async {
+    final response = await _apiClient.get(AppConstants.seancesEndpoint);
+    final data = response['data'] ?? response['seances'] ?? [];
+    if (data is List) return data;
+    return [];
+  }
 
-    return await _apiClient.get(
-      ApiConstants.dashboardEtudiant,
-      token: token,
-    );
+  Future<List<dynamic>> getPresences() async {
+    final response = await _apiClient.get(AppConstants.mesPresencesEndpoint);
+    final data = response['data'] ?? response['presences'] ?? [];
+    if (data is List) return data;
+    return [];
   }
 }

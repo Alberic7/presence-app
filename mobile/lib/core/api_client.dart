@@ -1,98 +1,97 @@
-
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'app_constants.dart';
+import 'secure_storage_service.dart';
 
 class ApiClient {
-  final String baseUrl;
+  final SecureStorageService _storage;
   final http.Client _client;
-
   ApiClient({
-    required this.baseUrl,
+    SecureStorageService? storage,
     http.Client? client,
-  }) : _client = client ?? http.Client();
-
+  })  : _storage = storage ?? SecureStorageService(),
+        _client = client ?? http.Client();
   Future<Map<String, dynamic>> get(
-    String path, {
+    String endpoint, {
     String? token,
   }) async {
-    final uri = Uri.parse('$baseUrl$path');
-
-    final response = await _client.get(
-      uri,
-      headers: _headers(token),
-    );
-
-    return _handleResponse(response);
+    return _send('GET', endpoint, token: token);
   }
-
   Future<Map<String, dynamic>> post(
-    String path, {
+    String endpoint, {
     Map<String, dynamic>? body,
     String? token,
+    Map<String, String>? extraHeaders,
   }) async {
-    final uri = Uri.parse('$baseUrl$path');
-
-    final response = await _client.post(
-      uri,
-      headers: _headers(token),
-      body: jsonEncode(body ?? {}),
+    return _send(
+      'POST',
+      endpoint,
+      body: body,
+      token: token,
+      extraHeaders: extraHeaders,
     );
-
-    return _handleResponse(response);
   }
-
-  Map<String, String> _headers(String? token) {
-    return {
+  Future<Map<String, dynamic>> _send(
+    String method,
+    String endpoint, {
+    Map<String, dynamic>? body,
+    String? token,
+    Map<String, String>? extraHeaders,
+  }) async {
+    final uri = Uri.parse('${AppConstants.apiBaseUrl}$endpoint');
+    final savedToken = token ?? await _storage.getToken();
+    final headers = <String, String>{
       'Accept': 'application/json',
       'Content-Type': 'application/json',
-      if (token != null && token.isNotEmpty)
-        'Authorization': 'Bearer $token',
+      if (savedToken != null) 'Authorization': 'Bearer $savedToken',
+      ...?extraHeaders,
     };
-  }
-
-  Map<String, dynamic> _handleResponse(http.Response response) {
-    if (response.body.isEmpty) {
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return {};
+    late http.Response response;
+    try {
+      if (method == 'GET') {
+        response = await _client
+            .get(uri, headers: headers)
+            .timeout(AppConstants.receiveTimeout);
+      } else {
+        response = await _client
+            .post(
+              uri,
+              headers: headers,
+              body: jsonEncode(body ?? {}),
+            )
+            .timeout(AppConstants.receiveTimeout);
       }
-      throw ApiException(
-        'Erreur serveur : ${response.statusCode}',
-        response.statusCode,
-      );
+    } catch (e) {
+      throw Exception('Impossible de contacter le serveur : $e');
     }
-
-    final dynamic decoded = jsonDecode(response.body);
-
+    final dynamic decoded = response.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(response.body);
+    final data = decoded is Map<String, dynamic>
+        ? decoded
+        : <String, dynamic>{'data': decoded};
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (decoded is Map<String, dynamic>) {
-        return decoded;
-      }
-      throw ApiException(
-        'Format de réponse invalide.',
-        response.statusCode,
-      );
+      return data;
     }
-
-    String message = 'Une erreur est survenue.';
-
-    if (decoded is Map<String, dynamic>) {
-      message = decoded['message']?.toString() ?? message;
-    }
-
-    throw ApiException(message, response.statusCode);
-  }
-
-  void close() {
-    _client.close();
+    final message = data['message']?.toString() ??
+        'Erreur serveur (${response.statusCode})';
+    throw ApiException(
+      message: message,
+      statusCode: response.statusCode,
+      data: data,
+    );
   }
 }
 
 class ApiException implements Exception {
   final String message;
   final int statusCode;
-
-  ApiException(this.message, this.statusCode);
-
+  final Map<String, dynamic> data;
+  const ApiException({
+    required this.message,
+    required this.statusCode,
+    required this.data,
+  });
   @override
   String toString() => message;
 }

@@ -1,105 +1,77 @@
-
 import '../core/api_client.dart';
-import '../core/api_constants.dart';
+import '../core/app_constants.dart';
 import '../core/secure_storage_service.dart';
 
 class AuthService {
   final ApiClient _apiClient;
   final SecureStorageService _storage;
-
   AuthService({
-    required ApiClient apiClient,
+    ApiClient? apiClient,
     SecureStorageService? storage,
-  }) : _apiClient = apiClient,
-       _storage = storage ?? SecureStorageService();
-
+  })  : _apiClient = apiClient ?? ApiClient(),
+        _storage = storage ?? SecureStorageService();
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,
   }) async {
     final response = await _apiClient.post(
-      ApiConstants.login,
+      AppConstants.loginEndpoint,
       body: {
         'email': email,
         'password': password,
       },
     );
-
     final token = response['token']?.toString();
-
     if (token == null || token.isEmpty) {
-      throw Exception('Le serveur n’a pas fourni de token.');
+      throw Exception('Le serveur n’a pas fourni de jeton de connexion.');
     }
-
-    await _storage.saveToken(token);
-
+    await _storage.savePendingToken(token);
     return response;
   }
-
+  Future<void> sendOtp() async {
+    final token = await _storage.getPendingToken();
+    if (token == null) {
+      throw Exception('Aucune connexion en attente.');
+    }
+    await _apiClient.post(
+      AppConstants.otpSendEndpoint,
+      token: token,
+    );
+  }
   Future<Map<String, dynamic>> verifyOtp(String code) async {
-    final token = await _storage.getToken();
-
-    if (token == null || token.isEmpty) {
-      throw Exception('Aucun token de connexion disponible.');
+    final pendingToken = await _storage.getPendingToken();
+    if (pendingToken == null) {
+      throw Exception('La session de vérification a expiré.');
     }
-
     final response = await _apiClient.post(
-      ApiConstants.otpVerify,
+      AppConstants.otpVerifyEndpoint,
       body: {'code': code},
-      token: token,
+      token: pendingToken,
     );
-
-    final newToken = response['token']?.toString();
-
-    if (newToken == null || newToken.isEmpty) {
-      throw Exception('Le serveur n’a pas fourni le nouveau token.');
+    final token = response['token']?.toString();
+    if (token == null || token.isEmpty) {
+      throw Exception('Le serveur n’a pas fourni le jeton final.');
     }
-
-    await _storage.saveToken(newToken);
-
+    await _storage.saveToken(token);
+    await _storage.clearPendingToken();
     return response;
   }
-
-  Future<Map<String, dynamic>> sendOtp() async {
-    final token = await _storage.getToken();
-
-    if (token == null || token.isEmpty) {
-      throw Exception('Aucun token de connexion disponible.');
-    }
-
-    return await _apiClient.post(
-      ApiConstants.otpSend,
-      token: token,
-    );
-  }
-
-  Future<Map<String, dynamic>> getCurrentUser() async {
-    final token = await _storage.getToken();
-
-    if (token == null || token.isEmpty) {
-      throw Exception('Utilisateur non connecté.');
-    }
-
-    return await _apiClient.get(
-      ApiConstants.me,
-      token: token,
-    );
-  }
-
   Future<void> logout() async {
     final token = await _storage.getToken();
-
-    if (token != null && token.isNotEmpty) {
-      await _apiClient.post(
-        ApiConstants.logout,
-        token: token,
-      );
+    if (token != null) {
+      try {
+        await _apiClient.post(
+          AppConstants.logoutEndpoint,
+          token: token,
+        );
+      } finally {
+        await _storage.clearAll();
+      }
+    } else {
+      await _storage.clearAll();
     }
-
-    await _storage.deleteToken();
   }
-
   Future<bool> isAuthenticated() async {
-    return await _storage.hasToken();
+    return await _storage.getToken() != null;
   }
 }

@@ -1,8 +1,8 @@
-
-import 'package:flutter/material.dart';
-import 'core/routes/app_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'core/app_router.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const PresenceApp());
 }
 
@@ -12,12 +12,10 @@ class PresenceApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'Presence App',
+      title: 'Gestion des présences',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.deepPurple,
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5B4BDB)),
         useMaterial3: true,
       ),
       routerConfig: appRouter,

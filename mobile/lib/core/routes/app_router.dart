@@ -1,8 +1,8 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../screens/auth/login_page.dart';
 import '../../screens/auth/otp_page.dart';
+import '../../screens/etudiant/accueil_etudiant_screen.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/login',
@@ -10,9 +10,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/login',
       name: 'login',
-      builder: (context, state) => const Scaffold(
-        body: Center(child: Text('Connexion étudiant')),
-      ),
+      builder: (context, state) => const LoginPage(),
     ),
     GoRoute(
       path: '/otp',

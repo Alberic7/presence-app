@@ -1,44 +1,38 @@
 import 'dart:math';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../core/api_client.dart';
 import '../core/constants.dart';
+import '../core/secure_storage.dart';
 
 class DeviceService {
-  static const String _deviceKey = 'device_identifier';
-
   final ApiClient _apiClient;
+  final SecureStorage _storage;
 
-  DeviceService({ApiClient? apiClient})
-      : _apiClient = apiClient ?? ApiClient();
+  DeviceService({ApiClient? apiClient, SecureStorage? storage})
+      : _apiClient = apiClient ?? ApiClient(),
+        _storage = storage ?? SecureStorage();
 
+  /// Identifiant aléatoire créé au premier lancement, puis gardé dans le
+  /// stockage chiffré, même après une déconnexion.
   Future<String> getDeviceIdentifier() async {
-    final preferences = await SharedPreferences.getInstance();
-    String? identifier = preferences.getString(_deviceKey);
-
-    if (identifier != null && identifier.isNotEmpty) {
-      return identifier;
-    }
+    final existant = await _storage.getDeviceIdentifier();
+    if (existant != null && existant.isNotEmpty) return existant;
 
     final random = Random.secure();
-    final values = List<int>.generate(
+    final identifiant = List.generate(
       32,
-      (_) => random.nextInt(256),
-    );
+      (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ).join();
 
-    identifier = values
-        .map((value) => value.toRadixString(16).padLeft(2, '0'))
-        .join();
-
-    await preferences.setString(_deviceKey, identifier);
-    return identifier;
+    await _storage.saveDeviceIdentifier(identifiant);
+    return identifiant;
   }
 
+  /// Lie le téléphone au compte. Peut être refait sans effet ; un 403 signifie
+  /// que le compte ou le téléphone est déjà lié ailleurs.
   Future<void> registerDevice() async {
-    final identifier = await getDeviceIdentifier();
-
     await _apiClient.post(
       AppConstants.appareilsEndpoint,
-      body: {'identifiant': identifier},
+      body: {'identifiant': await getDeviceIdentifier()},
     );
   }
 }

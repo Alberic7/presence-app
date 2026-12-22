@@ -1,17 +1,21 @@
-# presence_app
+# Application mobile de gestion des présences
 
-A new Flutter project.
+Flutter 3.50 ou plus. Les fichiers suivent la section 15.1 du document de cadrage (`docs/`).
 
-## Getting Started
+```bash
+flutter pub get
+flutter run                                                          # émulateur Android
+flutter run --dart-define=API_BASE_URL=http://IP_DU_PC:8000/api      # vrai téléphone
+```
 
-This project is a starting point for a Flutter application.
+Le backend doit tourner avec `php artisan serve --host=0.0.0.0`.
 
-A few resources to get you started if this is your first Flutter project:
+## Repères
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- `core/session.dart` garde l'utilisateur connecté. `core/router.dart` l'écoute et ouvre la bonne page :
+  les écrans n'ont pas à naviguer après une connexion ou une déconnexion.
+- Chaque rôle reste dans son espace : `/etudiant/...`, `/enseignant/...`, `/admin/...`.
+- `ApiClient` ajoute le jeton tout seul. Une réponse en liste est rangée sous la clé `data`.
+- Pour afficher une erreur : `messageErreur(e)`.
+- Importer `package:material_ui/material_ui.dart`, et non `package:flutter/material.dart` : les deux
+  bibliothèques ne partagent ni le thème ni les dialogues.

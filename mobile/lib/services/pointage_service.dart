@@ -1,8 +1,9 @@
-import 'package:geolocator/geolocator.dart';
 import '../core/api_client.dart';
 import 'biometric_service.dart';
 import 'device_service.dart';
 import 'location_service.dart';
+
+enum EtapePointage { position, identite, envoi }
 
 class PointageService {
   final ApiClient _apiClient;
@@ -20,35 +21,24 @@ class PointageService {
         _biometricService = biometricService ?? BiometricService(),
         _deviceService = deviceService ?? DeviceService();
 
-  Future<Map<String, dynamic>> pointer({
-    required dynamic seanceId,
+  /// Position, vérification locale, puis envoi. Rien n'est envoyé si une étape
+  /// échoue. [qr] est le texte scanné, sans modification. Retourne l'heure
+  /// enregistrée par le serveur.
+  Future<DateTime> pointer({
+    required int seanceId,
     required String qr,
+    void Function(EtapePointage)? onEtape,
   }) async {
-    if (qr.trim().isEmpty) {
-      throw Exception('Le code QR est vide.');
-    }
-
-    if (seanceId == null) {
-      throw Exception('La seance est introuvable.');
-    }
-
+    onEtape?.call(EtapePointage.position);
+    // Déjà fait après le code e-mail, mais cet appel a pu échouer.
     await _deviceService.registerDevice();
+    final position = await _locationService.getCurrentPosition();
 
-    final Position position =
-        await _locationService.getCurrentPosition();
+    onEtape?.call(EtapePointage.identite);
+    await _biometricService.authenticate();
 
-    final deviceIdentifier =
-        await _deviceService.getDeviceIdentifier();
-
-    final authenticated = await _biometricService.authenticate();
-
-    if (!authenticated) {
-      throw Exception(
-        'Verification annulee. Aucun pointage n a ete envoye.',
-      );
-    }
-
-    return _apiClient.post(
+    onEtape?.call(EtapePointage.envoi);
+    final response = await _apiClient.post(
       '/seances/$seanceId/pointer',
       body: {
         'qr': qr,
@@ -57,8 +47,10 @@ class PointageService {
         'precision': position.accuracy,
       },
       extraHeaders: {
-        'X-Appareil-Id': deviceIdentifier,
+        'X-Appareil-Id': await _deviceService.getDeviceIdentifier(),
       },
     );
+
+    return DateTime.parse(response['pointee_a'] as String).toLocal();
   }
 }

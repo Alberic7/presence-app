@@ -5,6 +5,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/auth/otp_screen.dart';
 import '../screens/etudiant/etudiant_home_screen.dart';
 import '../screens/etudiant/pointage_screen.dart';
+import '../screens/etudiant/scan_qr_screen.dart';
 import '../screens/etudiant/historique_screen.dart';
 import '../screens/etudiant/etudiant_dashboard_screen.dart';
 import 'session.dart';
@@ -48,8 +49,21 @@ GoRouter creerRouter() => GoRouter(
           builder: (context, state) => const EtudiantHomeScreen(),
         ),
         GoRoute(
+          path: '/etudiant/scan',
+          builder: (context, state) => ScanQrScreen(
+            seanceId: int.tryParse(state.uri.queryParameters['seance'] ?? ''),
+          ),
+        ),
+        GoRoute(
           path: '/etudiant/pointage',
-          builder: (context, state) => const PointageScreen(),
+          // Sans QR scanné, il n'y a rien à envoyer.
+          redirect: (context, state) => state.extra is ({int seanceId, String qr})
+              ? null
+              : '/etudiant/scan',
+          builder: (context, state) {
+            final scan = state.extra! as ({int seanceId, String qr});
+            return PointageScreen(seanceId: scan.seanceId, qr: scan.qr);
+          },
         ),
         GoRoute(
           path: '/etudiant/historique',

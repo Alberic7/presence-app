@@ -28,7 +28,7 @@ class DemoSeeder extends Seeder
         $prof2 = $this->user('Enseignant Deux', 'enseignant2@example.com', 'enseignant');
 
         $etudiants = collect(range(1, 10))->map(
-            fn ($i) => $this->user("Étudiant $i", "etudiant$i@example.com", 'etudiant')
+            fn ($i) => $this->user("Étudiant $i", $this->emailEtudiant($i), 'etudiant')
         );
 
         $info = Filiere::firstOrCreate(['nom' => 'Génie logiciel']);
@@ -70,6 +70,14 @@ class DemoSeeder extends Seeder
                 ]);
             }
         }
+    }
+
+    /** Avec l'envoi réel (smtp), tous les codes arrivent dans la boîte du projet : adresse+etudiant1@gmail.com. */
+    private function emailEtudiant(int $i): string
+    {
+        return config('mail.default') === 'smtp'
+            ? str_replace('@', "+etudiant$i@", config('mail.from.address'))
+            : "etudiant$i@example.com";
     }
 
     private function user(string $nom, string $email, string $role): User

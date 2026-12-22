@@ -26,6 +26,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>La caméra sert à scanner le QR code affiché par l'enseignant.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Face ID confirme ton identité avant d'enregistrer ta présence.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Ta position confirme que tu es à l'ENEAM au moment du pointage.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

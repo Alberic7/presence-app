@@ -1,12 +1,18 @@
-
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'constants.dart';
+import 'exceptions.dart';
 import 'secure_storage.dart';
+import 'session.dart';
+
+export 'exceptions.dart';
 
 class ApiClient {
+  static const String _horsLigne =
+      'Impossible de joindre le serveur. Vérifie ta connexion.';
+
   final SecureStorage _storage;
   final http.Client _client;
 
@@ -92,15 +98,10 @@ class ApiClient {
       }
 
       final data = _decodeResponse(response);
-      throw ApiException(
-        message: data['message']?.toString() ??
-            'Erreur serveur (${response.statusCode})',
-        statusCode: response.statusCode,
-        data: data,
-      );
+      throw await _erreur(endpoint, response.statusCode, data);
     } catch (e) {
-      if (e is ApiException) rethrow;
-      throw Exception('Impossible de récupérer le fichier : $e');
+      if (e is AppException) rethrow;
+      throw const AppException(_horsLigne);
     }
   }
 
@@ -143,15 +144,10 @@ class ApiClient {
         return data;
       }
 
-      throw ApiException(
-        message: data['message']?.toString() ??
-            'Erreur serveur (${response.statusCode})',
-        statusCode: response.statusCode,
-        data: data,
-      );
+      throw await _erreur(endpoint, response.statusCode, data);
     } catch (e) {
-      if (e is ApiException) rethrow;
-      throw Exception('Impossible d envoyer le fichier : $e');
+      if (e is AppException) rethrow;
+      throw const AppException(_horsLigne);
     }
   }
 
@@ -200,7 +196,7 @@ class ApiClient {
           throw ArgumentError('Méthode HTTP non prise en charge : $method');
       }
     } catch (e) {
-      throw Exception('Impossible de contacter le serveur : $e');
+      throw const AppException(_horsLigne);
     }
 
     final data = _decodeResponse(response);
@@ -209,12 +205,7 @@ class ApiClient {
       return data;
     }
 
-    throw ApiException(
-      message: data['message']?.toString() ??
-          'Erreur serveur (${response.statusCode})',
-      statusCode: response.statusCode,
-      data: data,
-    );
+    throw await _erreur(endpoint, response.statusCode, data);
   }
 
   Map<String, dynamic> _decodeResponse(http.Response response) {
@@ -231,22 +222,48 @@ class ApiClient {
 
       return <String, dynamic>{'data': decoded};
     } catch (_) {
-      return <String, dynamic>{'message': response.body};
+      return <String, dynamic>{}; // page HTML ou texte : rien à afficher
     }
   }
-}
 
-class ApiException implements Exception {
-  final String message;
-  final int statusCode;
-  final Map<String, dynamic> data;
+  /// Prépare l'erreur à afficher. Un jeton refusé ferme aussi la session,
+  /// ce qui ramène à la page de connexion.
+  Future<ApiException> _erreur(
+    String endpoint,
+    int statut,
+    Map<String, dynamic> data,
+  ) async {
+    if (statut == 401 && endpoint != AppConstants.loginEndpoint) {
+      await _storage.clearTokens();
+      session.fermer();
+    }
 
-  const ApiException({
-    required this.message,
-    required this.statusCode,
-    required this.data,
-  });
+    return ApiException(
+      message: _message(endpoint, statut, data),
+      statusCode: statut,
+      data: data,
+    );
+  }
 
-  @override
-  String toString() => message;
+  /// Nos messages sont en français et s'affichent tels quels. Ceux de Laravel
+  /// sont en anglais : on les remplace.
+  String _message(String endpoint, int statut, Map<String, dynamic> data) {
+    if (statut == 401 && endpoint != AppConstants.loginEndpoint) {
+      return 'Ta session a expiré. Reconnecte-toi.';
+    }
+    if (statut == 422 && data['errors'] != null) {
+      return 'Certains champs sont mal remplis.';
+    }
+    if (statut == 404) return 'Élément introuvable.';
+    if (statut >= 500) return 'Le serveur a rencontré une erreur. Réessaie.';
+
+    final message = data['message']?.toString() ?? '';
+    return switch (message) {
+      'Too Many Attempts.' => 'Trop de requêtes. Attends une minute.',
+      'This action is unauthorized.' ||
+      'Forbidden' => 'Action non autorisée pour ce compte.',
+      '' => 'Erreur du serveur ($statut).',
+      _ => message,
+    };
+  }
 }

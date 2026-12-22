@@ -1,6 +1,5 @@
-
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import '../../core/exceptions.dart';
 import '../../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -36,15 +35,10 @@ class _LoginScreenState extends State<LoginScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
       );
-
-      await _authService.sendOtp();
-
-      if (!mounted) return;
-      context.go('/otp');
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(content: Text(messageErreur(e))),
       );
     } finally {
       if (mounted) {
@@ -86,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    'Connecte-toi pour accéder à ton espace étudiant.',
+                    'Connecte-toi pour accéder à ton espace.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 15,
@@ -187,7 +181,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 25),
                   const Text(
-                    'Gestion des présences • Espace étudiant',
+                    'Gestion des présences',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.grey,

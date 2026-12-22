@@ -6,8 +6,21 @@ void main() {
   runApp(const PresenceApp());
 }
 
-class PresenceApp extends StatelessWidget {
+class PresenceApp extends StatefulWidget {
   const PresenceApp({super.key});
+
+  @override
+  State<PresenceApp> createState() => _PresenceAppState();
+}
+
+class _PresenceAppState extends State<PresenceApp> {
+  final _router = creerRouter();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,7 +31,7 @@ class PresenceApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5B4BDB)),
         useMaterial3: true,
       ),
-      routerConfig: appRouter,
+      routerConfig: _router,
     );
   }
 }

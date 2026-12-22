@@ -1,7 +1,7 @@
-
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import '../../core/exceptions.dart';
 import '../../services/auth_service.dart';
+import '../../services/device_service.dart';
 
 class OtpScreen extends StatefulWidget {
   const OtpScreen({super.key});
@@ -14,6 +14,7 @@ class _OtpScreenState extends State<OtpScreen> {
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
   final AuthService _authService = AuthService();
+  final DeviceService _deviceService = DeviceService();
 
   bool _isLoading = false;
   bool _isResending = false;
@@ -29,18 +30,28 @@ class _OtpScreenState extends State<OtpScreen> {
 
     setState(() => _isLoading = true);
 
+    // L'écran disparaît dès que le code est accepté.
+    final messenger = ScaffoldMessenger.of(context);
+
     try {
       await _authService.verifyOtp(_codeController.text.trim());
-
-      if (!mounted) return;
-      context.go('/etudiant/accueil');
+      await _enregistrerTelephone(messenger);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(content: Text(messageErreur(e))),
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  /// Un refus n'empêche pas la connexion, seulement le pointage.
+  Future<void> _enregistrerTelephone(ScaffoldMessengerState messenger) async {
+    try {
+      await _deviceService.registerDevice();
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(messageErreur(e))));
     }
   }
 
@@ -57,7 +68,7 @@ class _OtpScreenState extends State<OtpScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(content: Text(messageErreur(e))),
       );
     } finally {
       if (mounted) setState(() => _isResending = false);
@@ -75,7 +86,7 @@ class _OtpScreenState extends State<OtpScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
-          onPressed: () => context.go('/login'),
+          onPressed: _authService.logout,
         ),
       ),
       body: SafeArea(
@@ -104,7 +115,7 @@ class _OtpScreenState extends State<OtpScreen> {
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'Saisis le code de vérification reçu par e-mail. Il est valable pendant 5 minutes.',
+                    'Saisis le code de vérification reçu par e-mail. Il est valable pendant 5 minutes. Regarde aussi dans tes spams.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey, fontSize: 15),
                   ),

@@ -1,77 +1,97 @@
 import '../core/api_client.dart';
 import '../core/constants.dart';
 import '../core/secure_storage.dart';
+import '../core/session.dart';
+import '../models/user.dart';
 
+/// Connexion, code e-mail et déconnexion. Chaque étape met à jour [session],
+/// que le routeur écoute pour changer de page.
 class AuthService {
   final ApiClient _apiClient;
   final SecureStorage _storage;
-  AuthService({
-    ApiClient? apiClient,
-    SecureStorage? storage,
-  })  : _apiClient = apiClient ?? ApiClient(),
+
+  AuthService({ApiClient? apiClient, SecureStorage? storage})
+      : _apiClient = apiClient ?? ApiClient(),
         _storage = storage ?? SecureStorage();
-  Future<Map<String, dynamic>> login({
-    required String email,
-    required String password,
-  }) async {
+
+  /// Au démarrage : retrouve l'utilisateur si un jeton est déjà enregistré.
+  Future<void> restaurerSession() async {
+    if (await _storage.getToken() == null) {
+      session.fermer();
+      return;
+    }
+
+    final response = await _apiClient.get(AppConstants.meEndpoint);
+    session.ouvrir(User.fromJson(response));
+  }
+
+  /// Un étudiant doit ensuite saisir le code que /login vient de lui envoyer.
+  /// Un enseignant ou un administrateur est connecté directement.
+  Future<void> login({required String email, required String password}) async {
     final response = await _apiClient.post(
       AppConstants.loginEndpoint,
-      body: {
-        'email': email,
-        'password': password,
-      },
+      body: {'email': email, 'password': password},
     );
-    final token = response['token']?.toString();
-    if (token == null || token.isEmpty) {
-      throw Exception('Le serveur n’a pas fourni de jeton de connexion.');
+    final token = response['token'] as String;
+
+    if (response['otp_requis'] == true) {
+      await _storage.savePendingToken(token);
+      session.attendreCode();
+      return;
     }
-    await _storage.savePendingToken(token);
-    return response;
+
+    await _storage.saveToken(token);
+    session.ouvrir(_utilisateur(response));
   }
+
+  /// Renvoie un code, au plus une fois par minute.
   Future<void> sendOtp() async {
-    final token = await _storage.getPendingToken();
-    if (token == null) {
-      throw Exception('Aucune connexion en attente.');
-    }
     await _apiClient.post(
       AppConstants.otpSendEndpoint,
-      token: token,
+      token: await _jetonProvisoire(),
     );
   }
-  Future<Map<String, dynamic>> verifyOtp(String code) async {
-    final pendingToken = await _storage.getPendingToken();
-    if (pendingToken == null) {
-      throw Exception('La session de vérification a expiré.');
-    }
+
+  Future<void> verifyOtp(String code) async {
     final response = await _apiClient.post(
       AppConstants.otpVerifyEndpoint,
       body: {'code': code},
-      token: pendingToken,
+      token: await _jetonProvisoire(),
     );
-    final token = response['token']?.toString();
-    if (token == null || token.isEmpty) {
-      throw Exception('Le serveur n’a pas fourni le jeton final.');
-    }
-    await _storage.saveToken(token);
-    await _storage.clearPendingToken();
-    return response;
+
+    // Le jeton final remplace le jeton provisoire.
+    await _storage.clearTokens();
+    await _storage.saveToken(response['token'] as String);
+    session.ouvrir(_utilisateur(response));
   }
+
+  /// Ferme la session même si le serveur est injoignable.
   Future<void> logout() async {
-    final token = await _storage.getToken();
-    if (token != null) {
-      try {
-        await _apiClient.post(
-          AppConstants.logoutEndpoint,
-          token: token,
-        );
-      } finally {
-        await _storage.clearAll();
+    try {
+      final token =
+          await _storage.getToken() ?? await _storage.getPendingToken();
+      if (token != null) {
+        await _apiClient
+            .post(AppConstants.logoutEndpoint, token: token)
+            .timeout(const Duration(seconds: 5));
       }
-    } else {
-      await _storage.clearAll();
+    } catch (_) {
+      // Le jeton est effacé du téléphone dans tous les cas.
+    } finally {
+      await _storage.clearTokens();
+      session.fermer();
     }
   }
-  Future<bool> isAuthenticated() async {
-    return await _storage.getToken() != null;
+
+  Future<String> _jetonProvisoire() async {
+    final token = await _storage.getPendingToken();
+    if (token == null) {
+      session.fermer();
+      throw const AppException('La vérification a expiré. Reconnecte-toi.');
+    }
+    return token;
   }
+
+  User _utilisateur(Map<String, dynamic> response) =>
+      User.fromJson(response['user'] as Map<String, dynamic>);
 }

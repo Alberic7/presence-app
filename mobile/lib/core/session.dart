@@ -19,6 +19,9 @@ class Session extends ChangeNotifier {
 
   void fermer() => _changer(EtatSession.deconnectee, null);
 
+  @visibleForTesting
+  void reinitialiser() => _changer(EtatSession.inconnue, null);
+
   void _changer(EtatSession etat, User? utilisateur) {
     _etat = etat;
     _utilisateur = utilisateur;

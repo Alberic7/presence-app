@@ -24,12 +24,22 @@ const List<Map<String, dynamic>> seancesFactices = [
     'cours': {'code': 'INF305', 'intitule': 'Sécurité des systèmes'},
   },
 ];
-const List<Map<String, dynamic>> presencesFactices = [
-  {'nom': 'Étudiant 1', 'pointee_a': '2026-12-19T08:05:00.000000Z', 'statut': 'valide'},
-  {'nom': 'Étudiant 2', 'pointee_a': '2026-12-19T08:07:00.000000Z', 'statut': 'valide'},
-  {'nom': 'Étudiant 3', 'pointee_a': '2026-12-19T08:12:00.000000Z', 'statut': 'suspect', 'motif': 'Hors zone'},
-  {'nom': 'Étudiant 4', 'pointee_a': '2026-12-19T08:15:00.000000Z', 'statut': 'valide'},
-];
+const Map<String, dynamic> presencesSeanceFactice = {
+  'seance': {
+    'id': 1,
+    'cours': 'Développement mobile',
+    'debut': '2026-12-19T08:00:00.000000Z',
+    'fin': '2026-12-19T10:00:00.000000Z',
+  },
+  'total': 4,
+  'presents': 3,
+  'etudiants': [
+    {'id': 4, 'nom': 'Étudiant 1', 'present': true, 'pointee_a': '2026-12-19T08:05:00.000000Z'},
+    {'id': 5, 'nom': 'Étudiant 2', 'present': true, 'pointee_a': '2026-12-19T08:07:00.000000Z'},
+    {'id': 6, 'nom': 'Étudiant 3', 'present': false, 'pointee_a': null},
+    {'id': 7, 'nom': 'Étudiant 4', 'present': true, 'pointee_a': '2026-12-19T08:15:00.000000Z'},
+  ],
+};
 
 const Map<String, dynamic> dashboardEnseignantFactice = {
   'indicateurs': {

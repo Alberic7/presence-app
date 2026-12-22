@@ -5,47 +5,46 @@ import '../../widgets/stat_card.dart';
 
 class SeancePresencesScreen extends StatelessWidget {
   final int seanceId;
-  final String titre;
 
-  const SeancePresencesScreen({
-    super.key,
-    this.seanceId = 1,
-    this.titre = 'Présences',
-  });
+  const SeancePresencesScreen({super.key, this.seanceId = 1});
 
-  String _heure(String iso) {
+  String _heure(String? iso) {
+    if (iso == null) return '–';
     final d = DateTime.parse(iso).toLocal();
     return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
   }
 
   @override
   Widget build(BuildContext context) {
-    // TODO: remplacer par GET /seances/{id}/presences (route à faire par Albéric)
-    final presences = presencesFactices;
-    final suspects = presences.where((p) => p['statut'] == 'suspect').length;
+    // TODO: remplacer par GET /seances/{id}/presences (seance_service)
+    final data = presencesSeanceFactice;
+    final seance = data['seance'] as Map<String, dynamic>;
+    final etudiants =
+        (data['etudiants'] as List).cast<Map<String, dynamic>>();
+    final total = (data['total'] as num).toInt();
+    final presents = (data['presents'] as num).toInt();
 
     return Scaffold(
-      appBar: AppBar(title: Text(titre)),
+      appBar: AppBar(title: Text(seance['cours'] as String)),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           StatCard(
               titre: 'Présents',
-              valeur: '${presences.length - suspects}',
+              valeur: '$presents / $total',
               icone: Icons.check_circle,
               couleur: Colors.green),
           StatCard(
-              titre: 'Pointages suspects',
-              valeur: '$suspects',
-              icone: Icons.warning_amber_rounded,
-              couleur: Colors.orange),
+              titre: 'Absents',
+              valeur: '${total - presents}',
+              icone: Icons.cancel,
+              couleur: Colors.red),
           const SizedBox(height: 8),
-          for (final p in presences)
+          for (final e in etudiants)
             PresenceTile(
-              nomEtudiant: p['nom'] as String,
-              heure: _heure(p['pointee_a'] as String),
-              statut: p['statut'] as String,
-              motif: p['motif'] as String?,
+              nomEtudiant: e['nom'] as String,
+              heure: _heure(e['pointee_a'] as String?),
+              statut: (e['present'] as bool) ? 'valide' : 'absent',
             ),
         ],
       ),

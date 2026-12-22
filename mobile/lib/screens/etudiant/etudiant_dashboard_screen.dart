@@ -1,7 +1,9 @@
-
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
+import '../../core/exceptions.dart';
+import '../../core/formats.dart';
 import '../../services/etudiant_service.dart';
+import '../../widgets/erreur_chargement.dart';
+import '../../widgets/etudiant_nav_bar.dart';
 
 class EtudiantDashboardScreen extends StatefulWidget {
   const EtudiantDashboardScreen({super.key});
@@ -35,23 +37,16 @@ class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
 
       if (!mounted) return;
 
-      final data = response['data'] ?? response;
-
       setState(() {
-        _indicateurs = Map<String, dynamic>.from(
-          data['indicateurs'] ?? {},
-        );
-
-        final cours = data['par_cours'] ?? [];
-        _parCours = cours is List ? cours : [];
-
+        _indicateurs = response['indicateurs'] as Map<String, dynamic>;
+        _parCours = response['par_cours'] as List;
         _isLoading = false;
       });
     } catch (e) {
       if (!mounted) return;
 
       setState(() {
-        _error = e.toString();
+        _error = messageErreur(e);
         _isLoading = false;
       });
     }
@@ -96,11 +91,8 @@ class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
     );
   }
 
-  double get _attendanceRate {
-    final value = _indicateurs['taux_presence'];
-    if (value is num) return value.toDouble();
-    return double.tryParse(value?.toString() ?? '') ?? 0;
-  }
+  /// null tant qu'aucune séance n'est terminée.
+  num? get _tauxPresence => _indicateurs['taux_presence'] as num?;
 
   @override
   Widget build(BuildContext context) {
@@ -121,21 +113,9 @@ class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 15),
-                        ElevatedButton(
-                          onPressed: _loadDashboard,
-                          child: const Text('Réessayer'),
-                        ),
-                      ],
-                    ),
-                  ),
+              ? ErreurChargement(
+                  message: _error!,
+                  onReessayer: _loadDashboard,
                 )
               : RefreshIndicator(
                   onRefresh: _loadDashboard,
@@ -211,7 +191,7 @@ class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
                                   fit: StackFit.expand,
                                   children: [
                                     CircularProgressIndicator(
-                                      value: (_attendanceRate / 100)
+                                      value: ((_tauxPresence ?? 0) / 100)
                                           .clamp(0.0, 1.0),
                                       strokeWidth: 12,
                                       backgroundColor: const Color(0xFFECE9FF),
@@ -220,7 +200,7 @@ class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
                                     ),
                                     Center(
                                       child: Text(
-                                        '${_attendanceRate.toStringAsFixed(1)}%',
+                                        formatTaux(_tauxPresence),
                                         style: const TextStyle(
                                           fontSize: 25,
                                           fontWeight: FontWeight.bold,
@@ -263,13 +243,9 @@ class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
                         )
                       else
                         ..._parCours.map((cours) {
-                          final nom = cours['cours']?['nom'] ??
-                              cours['nom'] ??
-                              cours['titre'] ??
-                              'Cours';
-
-                          final presences = cours['presences'] ?? 0;
-                          final absences = cours['absences'] ?? 0;
+                          final presences = cours['presences'] as int;
+                          final absences =
+                              (cours['attendues'] as int) - presences;
 
                           return Card(
                             color: Colors.white,
@@ -283,7 +259,7 @@ class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
                                 ),
                               ),
                               title: Text(
-                                nom.toString(),
+                                '${cours['code']} – ${cours['intitule']}',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -291,41 +267,19 @@ class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
                               subtitle: Text(
                                 'Présences : $presences • Absences : $absences',
                               ),
+                              trailing: Text(
+                                formatTaux(cours['taux'] as num?),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                             ),
                           );
                         }),
                     ],
                   ),
                 ),
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: 3,
-        selectedItemColor: violet,
-        unselectedItemColor: Colors.grey,
-        type: BottomNavigationBarType.fixed,
-        onTap: (index) {
-          if (index == 0) context.go('/etudiant/accueil');
-          if (index == 1) context.go('/etudiant/pointage');
-          if (index == 2) context.go('/etudiant/historique');
-        },
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(Icons.home_outlined),
-            label: 'Accueil',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.qr_code_scanner),
-            label: 'Pointage',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.history),
-            label: 'Historique',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(Icons.bar_chart),
-            label: 'Stats',
-          ),
-        ],
-      ),
+      bottomNavigationBar: const EtudiantNavBar(index: 3),
     );
   }
 }

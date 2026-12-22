@@ -1,5 +1,5 @@
 import 'package:geolocator/geolocator.dart';
-import '../../core/api_client.dart';
+import '../core/api_client.dart';
 import 'biometric_service.dart';
 import 'device_service.dart';
 import 'location_service.dart';

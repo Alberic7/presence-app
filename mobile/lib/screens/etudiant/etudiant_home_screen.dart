@@ -1,18 +1,18 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import '../../services/student_service.dart';
+import '../../services/etudiant_service.dart';
 
-class AccueilEtudiantScreen extends StatefulWidget {
-  const AccueilEtudiantScreen({super.key});
+class EtudiantHomeScreen extends StatefulWidget {
+  const EtudiantHomeScreen({super.key});
 
   @override
-  State<AccueilEtudiantScreen> createState() =>
-      _AccueilEtudiantScreenState();
+  State<EtudiantHomeScreen> createState() =>
+      _EtudiantHomeScreenState();
 }
 
-class _AccueilEtudiantScreenState extends State<AccueilEtudiantScreen> {
-  final StudentService _studentService = StudentService();
+class _EtudiantHomeScreenState extends State<EtudiantHomeScreen> {
+  final EtudiantService _etudiantService = EtudiantService();
 
   Map<String, dynamic> _profile = {};
   Map<String, dynamic> _indicateurs = {};
@@ -33,8 +33,8 @@ class _AccueilEtudiantScreenState extends State<AccueilEtudiantScreen> {
 
     try {
       final results = await Future.wait([
-        _studentService.getProfile(),
-        _studentService.getDashboard(),
+        _etudiantService.getProfile(),
+        _etudiantService.getDashboard(),
       ]);
 
       if (!mounted) return;

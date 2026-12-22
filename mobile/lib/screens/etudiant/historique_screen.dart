@@ -1,7 +1,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import '../../services/student_service.dart';
+import '../../services/etudiant_service.dart';
 
 class HistoriqueScreen extends StatefulWidget {
   const HistoriqueScreen({super.key});
@@ -11,7 +11,7 @@ class HistoriqueScreen extends StatefulWidget {
 }
 
 class _HistoriqueScreenState extends State<HistoriqueScreen> {
-  final StudentService _studentService = StudentService();
+  final EtudiantService _etudiantService = EtudiantService();
 
   List<dynamic> _presences = [];
   bool _isLoading = true;
@@ -30,7 +30,7 @@ class _HistoriqueScreenState extends State<HistoriqueScreen> {
     });
 
     try {
-      final presences = await _studentService.getPresences();
+      final presences = await _etudiantService.getPresences();
 
       if (!mounted) return;
 

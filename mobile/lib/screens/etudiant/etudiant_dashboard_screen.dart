@@ -1,17 +1,17 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
-import '../../services/student_service.dart';
+import '../../services/etudiant_service.dart';
 
-class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+class EtudiantDashboardScreen extends StatefulWidget {
+  const EtudiantDashboardScreen({super.key});
 
   @override
-  State<DashboardScreen> createState() => _DashboardScreenState();
+  State<EtudiantDashboardScreen> createState() => _EtudiantDashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
-  final StudentService _studentService = StudentService();
+class _EtudiantDashboardScreenState extends State<EtudiantDashboardScreen> {
+  final EtudiantService _etudiantService = EtudiantService();
 
   Map<String, dynamic> _indicateurs = {};
   List<dynamic> _parCours = [];
@@ -31,7 +31,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     });
 
     try {
-      final response = await _studentService.getDashboard();
+      final response = await _etudiantService.getDashboard();
 
       if (!mounted) return;
 

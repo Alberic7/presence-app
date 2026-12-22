@@ -1,7 +1,7 @@
 import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../core/api_client.dart';
-import '../../core/app_constants.dart';
+import '../core/api_client.dart';
+import '../core/constants.dart';
 
 class DeviceService {
   static const String _deviceKey = 'device_identifier';

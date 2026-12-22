@@ -2,8 +2,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import '../../services/etudiant/pointage_service.dart';
-import '../../services/student_service.dart';
+import '../../services/pointage_service.dart';
+import '../../services/etudiant_service.dart';
 
 class PointageScreen extends StatefulWidget {
   const PointageScreen({super.key});
@@ -16,7 +16,7 @@ class _PointageScreenState extends State<PointageScreen> {
   final MobileScannerController _scannerController =
       MobileScannerController();
   final PointageService _pointageService = PointageService();
-  final StudentService _studentService = StudentService();
+  final EtudiantService _etudiantService = EtudiantService();
 
   List<dynamic> _seances = [];
   dynamic _selectedSeanceId;
@@ -39,7 +39,7 @@ class _PointageScreenState extends State<PointageScreen> {
 
   Future<void> _loadSeances() async {
     try {
-      final seances = await _studentService.getSeances();
+      final seances = await _etudiantService.getSeances();
       if (!mounted) return;
       setState(() {
         _seances = seances;

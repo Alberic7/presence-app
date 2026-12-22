@@ -1,15 +1,15 @@
 import '../core/api_client.dart';
-import '../core/app_constants.dart';
-import '../core/secure_storage_service.dart';
+import '../core/constants.dart';
+import '../core/secure_storage.dart';
 
 class AuthService {
   final ApiClient _apiClient;
-  final SecureStorageService _storage;
+  final SecureStorage _storage;
   AuthService({
     ApiClient? apiClient,
-    SecureStorageService? storage,
+    SecureStorage? storage,
   })  : _apiClient = apiClient ?? ApiClient(),
-        _storage = storage ?? SecureStorageService();
+        _storage = storage ?? SecureStorage();
   Future<Map<String, dynamic>> login({
     required String email,
     required String password,

@@ -1,10 +1,10 @@
 import '../core/api_client.dart';
-import '../core/app_constants.dart';
+import '../core/constants.dart';
 
-class StudentService {
+class EtudiantService {
   final ApiClient _apiClient;
 
-  StudentService({ApiClient? apiClient})
+  EtudiantService({ApiClient? apiClient})
       : _apiClient = apiClient ?? ApiClient();
 
   Future<Map<String, dynamic>> getProfile() async {

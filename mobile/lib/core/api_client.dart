@@ -3,17 +3,17 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
-import 'app_constants.dart';
-import 'secure_storage_service.dart';
+import 'constants.dart';
+import 'secure_storage.dart';
 
 class ApiClient {
-  final SecureStorageService _storage;
+  final SecureStorage _storage;
   final http.Client _client;
 
   ApiClient({
-    SecureStorageService? storage,
+    SecureStorage? storage,
     http.Client? client,
-  })  : _storage = storage ?? SecureStorageService(),
+  })  : _storage = storage ?? SecureStorage(),
         _client = client ?? http.Client();
 
   Future<Map<String, dynamic>> get(

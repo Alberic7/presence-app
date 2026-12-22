@@ -3,14 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/auth_service.dart';
 
-class OtpPage extends StatefulWidget {
-  const OtpPage({super.key});
+class OtpScreen extends StatefulWidget {
+  const OtpScreen({super.key});
 
   @override
-  State<OtpPage> createState() => _OtpPageState();
+  State<OtpScreen> createState() => _OtpScreenState();
 }
 
-class _OtpPageState extends State<OtpPage> {
+class _OtpScreenState extends State<OtpScreen> {
   final _formKey = GlobalKey<FormState>();
   final _codeController = TextEditingController();
   final AuthService _authService = AuthService();

@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'core/app_router.dart';
+import 'core/router.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();

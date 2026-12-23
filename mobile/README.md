@@ -19,3 +19,5 @@ Le backend doit tourner avec `php artisan serve --host=0.0.0.0`.
 - Pour afficher une erreur : `messageErreur(e)`.
 - Importer `package:material_ui/material_ui.dart`, et non `package:flutter/material.dart` : les deux
   bibliothèques ne partagent ni le thème ni les dialogues.
+- `PageChargee` gère l'attente, l'erreur et l'actualisation d'une page. `DialogueFormulaire` garde la saisie
+  si le serveur refuse l'enregistrement.

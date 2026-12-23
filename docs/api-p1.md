@@ -27,10 +27,13 @@ Après 5 échecs, le compte est bloqué 15 minutes pour l'adresse IP concernée 
 
 | Route | Rôle | Corps | Réponse |
 |---|---|---|---|
-| `GET /seances` | étudiant, enseignant | aucun | séances en cours ou à venir de ses cours |
+| `GET /seances` | tous | aucun | séances en cours ou à venir de ses cours (tous les cours pour l'admin) |
+| `GET /seances?terminees=1` | tous | aucun | 50 dernières séances terminées, de la plus récente à la plus ancienne |
+| `POST /seances` | enseignant du cours | `cours_id`, `debut`, `fin` (dates ISO 8601 avec fuseau) | 201, séance à ouvrir |
 | `POST /seances/{id}/ouvrir` | enseignant du cours | aucun | séance |
 | `GET /seances/{id}/qr` | enseignant du cours | aucun | `{ contenu, expire_dans }` |
 | `POST /seances/{id}/fermer` | enseignant du cours | aucun | séance |
+| `GET /seances/{id}/presences` | admin, enseignant du cours | aucun | `{ seance, total, presents, etudiants }`, absents compris |
 | `POST /appareils` | étudiant | `identifiant` | appareil lié au compte |
 | `POST /seances/{id}/pointer` | étudiant inscrit | `qr`, `latitude`, `longitude`, `precision`, et l'en-tête `X-Appareil-Id` | 201, présence |
 
@@ -38,6 +41,7 @@ Après 5 échecs, le compte est bloqué 15 minutes pour l'adresse IP concernée 
   (120 au plus).
 - **Étudiant (P3)** : envoyer dans `qr` le texte scanné (`mobile_scanner`), sans le modifier. Un ancien QR reste accepté
   30 secondes après le changement.
+- Création refusée : 409 si le cours a déjà une séance non fermée à cette heure, 422 si `fin` est passée ou avant `debut`.
 - Refus du pointage : 403 (non inscrit ou appareil non reconnu), 409 (séance non ouverte ou terminée, présence déjà
   enregistrée), 422 (QR invalide ou expiré, position hors zone ou précision de plus de 50 m).
 

@@ -1,0 +1,53 @@
+// Modèle conceptuel de données (Merise). Cardinalités lues du côté de l'entité.
+graph MCD {
+  label="MCD - Plateforme de gestion des présences"
+  labelloc=t
+  fontname="Helvetica-Bold" fontsize=18
+  ranksep=0.55 nodesep=0.45
+  node [fontname="Helvetica" fontsize=11]
+  edge [fontname="Helvetica" fontsize=11]
+
+  node [shape=record style=filled fillcolor="#F1F1F1"]
+  utilisateur [label="{UTILISATEUR|id\lnom\le-mail\lmot de passe haché\lrôle\l}"]
+  filiere     [label="{FILIÈRE|id\lnom\l}"]
+  salle       [label="{SALLE|id\lnom\llatitude\llongitude\lrayon\l}"]
+  cours       [label="{COURS|id\lcode\lintitulé\l}"]
+  creneau     [label="{CRÉNEAU|id\ljour\lheure de début\lheure de fin\l}"]
+  seance      [label="{SÉANCE|id\ldébut\lfin\llatitude\llongitude\lrayon\louverte à\lfermée à\l}"]
+  appareil    [label="{APPAREIL|id\lidentifiant\l}"]
+  otp         [label="{CODE OTP|id\lcode haché\lessais\lexpire à\lvérifié à\l}"]
+  journal     [label="{JOURNAL D'AUDIT|id\laction\ldétails\ladresse IP\ldate\l}"]
+
+  node [shape=Mrecord fillcolor="#E4E0FB"]
+  proposer   [label="PROPOSER"]
+  enseigner  [label="ENSEIGNER"]
+  inscrire   [label="S'INSCRIRE"]
+  pointer    [label="{POINTER|pointée à\llatitude\llongitude\lprécision\l}"]
+  planifier  [label="PLANIFIER"]
+  accueillir [label="ACCUEILLIR"]
+  concerner  [label="DONNER LIEU"]
+  posseder   [label="POSSÉDER"]
+  recevoir   [label="RECEVOIR"]
+  generer    [label="GÉNÉRER"]
+
+  filiere -- proposer [label=" 0,n"]
+  proposer -- cours [label=" 1,1"]
+  utilisateur -- enseigner [label=" 0,n"]
+  enseigner -- cours [label=" 1,1"]
+  utilisateur -- inscrire [label=" 0,n"]
+  inscrire -- cours [label=" 0,n"]
+  cours -- planifier [label=" 0,n"]
+  planifier -- creneau [label=" 1,1"]
+  salle -- accueillir [label=" 0,n"]
+  accueillir -- creneau [label=" 1,1"]
+  cours -- concerner [label=" 0,n"]
+  concerner -- seance [label=" 1,1"]
+  utilisateur -- pointer [label=" 0,n"]
+  pointer -- seance [label=" 0,n"]
+  utilisateur -- posseder [label=" 0,1"]
+  posseder -- appareil [label=" 1,1"]
+  utilisateur -- recevoir [label=" 0,1"]
+  recevoir -- otp [label=" 1,1"]
+  utilisateur -- generer [label=" 0,n"]
+  generer -- journal [label=" 0,1"]
+}

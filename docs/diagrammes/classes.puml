@@ -1,0 +1,99 @@
+@startuml
+title Diagramme de classes - Plateforme de gestion des présences
+hide circle
+hide methods
+skinparam shadowing false
+
+class User {
+  id
+  name
+  email
+  password
+  role : etudiant | enseignant | admin
+}
+class Filiere {
+  id
+  nom
+}
+class Salle {
+  id
+  nom
+  latitude
+  longitude
+  rayon
+}
+class Cours {
+  id
+  code
+  intitule
+  filiere_id
+  enseignant_id
+}
+class Creneau {
+  id
+  cours_id
+  salle_id
+  jour
+  heure_debut
+  heure_fin
+}
+class Inscription {
+  id
+  cours_id
+  etudiant_id
+}
+class Seance {
+  id
+  cours_id
+  debut
+  fin
+  latitude
+  longitude
+  rayon
+  ouverte_a
+  fermee_a
+}
+class Presence {
+  id
+  seance_id
+  etudiant_id
+  pointee_a
+  latitude
+  longitude
+  precision
+}
+class Appareil {
+  id
+  user_id
+  identifiant
+}
+class OtpCode {
+  id
+  user_id
+  code_hash
+  essais
+  expire_a
+  verifie_a
+}
+class AuditLog {
+  id
+  user_id
+  action
+  details
+  ip
+  created_at
+}
+
+Filiere "1" -- "0..*" Cours : propose
+User "1" -- "0..*" Cours : enseigne
+Cours "1" -- "0..*" Creneau : planifié
+Salle "1" -- "0..*" Creneau : accueille
+Cours "1" -- "0..*" Inscription
+User "1" -- "0..*" Inscription : s'inscrit
+Cours "1" -- "0..*" Seance : donne lieu à
+Seance "1" -- "0..*" Presence : contient
+User "1" -- "0..*" Presence : pointe
+User "1" -- "0..1" Appareil : possède
+User "1" -- "0..1" OtpCode : reçoit
+User "0..1" -- "0..*" AuditLog : génère
+@enduml

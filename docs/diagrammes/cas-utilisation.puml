@@ -1,0 +1,69 @@
+@startuml
+title Cas d'utilisation - Plateforme de gestion des présences (v2)
+left to right direction
+skinparam shadowing false
+skinparam actorStyle default
+
+actor "Étudiant" as E
+actor "Administrateur" as A
+actor "Enseignant" as P
+
+rectangle "Plateforme de gestion des présences" {
+  usecase "Se connecter en tant qu'étudiant\n(mot de passe)" as LoginE
+  usecase "Vérifier l'OTP\n(code par e-mail)" as Otp
+  usecase "Enregistrer son téléphone" as Tel
+  usecase "Pointer sa présence" as Pointer
+  usecase "Scanner le code QR" as Scan
+  usecase "Vérifier la position GPS" as Gps
+  usecase "Vérification locale\n(empreinte, visage ou code)" as Local
+  usecase "Consulter son historique\net son assiduité" as Histo
+
+  usecase "Voir son tableau de bord" as Bord
+
+  usecase "Se connecter\n(mot de passe seul)" as Login
+  usecase "Exporter les présences\n(PDF / CSV)" as Export
+
+  usecase "Gérer les cours" as Cours
+  usecase "Gérer les salles" as Salles
+  usecase "Gérer les étudiants" as Etudiants
+  usecase "Importer l'emploi du temps\n(CSV / Excel)" as Import
+  usecase "Valider un changement\nd'appareil" as Appareil
+
+  usecase "Créer une séance" as Creer
+  usecase "Ouvrir une séance" as Ouvrir
+  usecase "Afficher le code QR" as Qr
+  usecase "Voir les présences en direct" as Direct
+  usecase "Repérer les pointages suspects" as Suspects
+  usecase "Clôturer une séance" as Fermer
+}
+
+E -- LoginE
+E -- Tel
+E -- Pointer
+E -- Histo
+E -- Bord
+
+A -- Bord
+A -- Login
+A -- Export
+A -- Cours
+A -- Salles
+A -- Etudiants
+A -- Import
+A -- Appareil
+
+P -- Bord
+P -- Login
+P -- Export
+P -- Creer
+P -- Ouvrir
+P -- Direct
+P -- Fermer
+
+LoginE ..> Otp : <<include>>
+Pointer ..> Scan : <<include>>
+Pointer ..> Gps : <<include>>
+Pointer ..> Local : <<include>>
+Ouvrir ..> Qr : <<include>>
+Suspects ..> Direct : <<extend>>
+@enduml

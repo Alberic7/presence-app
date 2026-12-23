@@ -19,4 +19,12 @@ class AppConstants {
   static const String seancesEndpoint = '/seances';
   static const String mesPresencesEndpoint = '/mes-presences';
   static const String appareilsEndpoint = '/appareils';
+  static const String dashboardEnseignantEndpoint = '/dashboard/enseignant';
+  static const String dashboardAdminEndpoint = '/dashboard/admin';
+  static const String coursEndpoint = '/cours';
+  static const String etudiantsEndpoint = '/etudiants';
+  static const String sallesEndpoint = '/salles';
+  static const String filieresEndpoint = '/filieres';
+  static const String enseignantsEndpoint = '/enseignants';
+  static const String importEndpoint = '/import/emploi-temps';
 }

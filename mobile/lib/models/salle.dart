@@ -28,7 +28,4 @@ class Salle {
       rayon: _enDouble(json['rayon']),
     );
   }
-
-  /// Corps pour POST /salles et PUT /salles/{id} (nom seulement)
-  Map<String, dynamic> toJson() => {'nom': nom};
 }

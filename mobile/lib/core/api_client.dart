@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'constants.dart';
@@ -28,6 +27,10 @@ class ApiClient {
   }) async {
     return _send('GET', endpoint, token: token);
   }
+
+  /// Pour les routes qui renvoient une liste.
+  Future<List<Map<String, dynamic>>> getListe(String endpoint) async =>
+      ((await get(endpoint))['data'] as List).cast<Map<String, dynamic>>();
 
   Future<Map<String, dynamic>> post(
     String endpoint, {
@@ -107,7 +110,8 @@ class ApiClient {
 
   Future<Map<String, dynamic>> postFichier(
     String endpoint, {
-    required File fichier,
+    required String nom,
+    required Uint8List contenu,
     String fieldName = 'fichier',
     Map<String, String>? fields,
     String? token,
@@ -129,7 +133,7 @@ class ApiClient {
     }
 
     request.files.add(
-      await http.MultipartFile.fromPath(fieldName, fichier.path),
+      http.MultipartFile.fromBytes(fieldName, contenu, filename: nom),
     );
 
     try {

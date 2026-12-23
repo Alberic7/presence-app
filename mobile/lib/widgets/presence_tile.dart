@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class PresenceTile extends StatelessWidget {
   final String nomEtudiant;
@@ -54,7 +54,8 @@ class PresenceTile extends StatelessWidget {
     final couleur = _couleur;
 
     return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: onTap,
         leading: CircleAvatar(

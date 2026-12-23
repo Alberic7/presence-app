@@ -1,8 +1,18 @@
 import 'package:go_router/go_router.dart';
-import '../screens/accueil_provisoire_screen.dart';
+import '../screens/admin/admin_dashboard_screen.dart';
+import '../screens/admin/admin_home_screen.dart';
+import '../screens/admin/cours_screen.dart';
+import '../screens/admin/etudiants_screen.dart';
+import '../screens/admin/import_screen.dart';
+import '../screens/admin/salles_screen.dart';
 import '../screens/auth/demarrage_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/otp_screen.dart';
+import '../screens/enseignant/enseignant_dashboard_screen.dart';
+import '../screens/enseignant/enseignant_home_screen.dart';
+import '../screens/enseignant/export_screen.dart';
+import '../screens/enseignant/seance_presences_screen.dart';
+import '../screens/enseignant/seance_qr_screen.dart';
 import '../screens/etudiant/etudiant_home_screen.dart';
 import '../screens/etudiant/pointage_screen.dart';
 import '../screens/etudiant/scan_qr_screen.dart';
@@ -73,16 +83,57 @@ GoRouter creerRouter() => GoRouter(
           path: '/etudiant/dashboard',
           builder: (context, state) => const EtudiantDashboardScreen(),
         ),
-        // Saandiyath (P4) : remplacer par EnseignantHomeScreen et AdminHomeScreen.
         GoRoute(
           path: '/enseignant/accueil',
-          builder: (context, state) =>
-              const AccueilProvisoireScreen(titre: 'Espace enseignant'),
+          builder: (context, state) => const EnseignantHomeScreen(),
+        ),
+        GoRoute(
+          path: '/enseignant/seances/:id/qr',
+          builder: (context, state) => SeanceQrScreen(
+            seanceId: int.parse(state.pathParameters['id']!),
+            titre: state.extra as String?,
+          ),
+        ),
+        GoRoute(
+          path: '/enseignant/dashboard',
+          builder: (context, state) => const EnseignantDashboardScreen(),
         ),
         GoRoute(
           path: '/admin/accueil',
-          builder: (context, state) =>
-              const AccueilProvisoireScreen(titre: 'Administration'),
+          builder: (context, state) => const AdminHomeScreen(),
         ),
+        GoRoute(
+          path: '/admin/dashboard',
+          builder: (context, state) => const AdminDashboardScreen(),
+        ),
+        GoRoute(
+          path: '/admin/cours',
+          builder: (context, state) => const CoursScreen(),
+        ),
+        GoRoute(
+          path: '/admin/etudiants',
+          builder: (context, state) => const EtudiantsScreen(),
+        ),
+        GoRoute(
+          path: '/admin/salles',
+          builder: (context, state) => const SallesScreen(),
+        ),
+        GoRoute(
+          path: '/admin/import',
+          builder: (context, state) => const ImportScreen(),
+        ),
+        // Pages communes à l'enseignant et à l'administrateur.
+        for (final espace in ['enseignant', 'admin']) ...[
+          GoRoute(
+            path: '/$espace/seances/:id/presences',
+            builder: (context, state) => SeancePresencesScreen(
+              seanceId: int.parse(state.pathParameters['id']!),
+            ),
+          ),
+          GoRoute(
+            path: '/$espace/export',
+            builder: (context, state) => ExportScreen(espace: espace),
+          ),
+        ],
       ],
     );

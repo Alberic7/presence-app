@@ -73,8 +73,8 @@ void main() {
 
     await avecApp(tester, serveur, () async {
       await _seConnecter(tester);
-      expect(find.text('Espace enseignant'), findsOneWidget);
-      expect(serveur.routes, ['POST /login']);
+      expect(find.text('Mon espace enseignant'), findsOneWidget);
+      expect(serveur.routes.first, 'POST /login');
       expect(await SecureStorage().getToken(), 'complet');
     });
   });

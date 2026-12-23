@@ -31,6 +31,9 @@ class _PresenceAppState extends State<PresenceApp> {
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5B4BDB)),
         useMaterial3: true,
       ),
+      // Calendrier et horloge en français.
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('fr')],
       routerConfig: _router,
     );
   }

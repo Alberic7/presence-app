@@ -1,7 +1,15 @@
-import 'package:flutter/material.dart';
-import '../../data/donnees_factices.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../models/cours.dart';
+import '../../services/gestion_service.dart';
+import '../../widgets/dialogue_formulaire.dart';
 import '../../widgets/dialogues.dart';
+import '../../widgets/page_chargee.dart';
+
+typedef _Donnees = ({
+  List<Cours> cours,
+  List<Choix> filieres,
+  List<Choix> enseignants,
+});
 
 class CoursScreen extends StatefulWidget {
   const CoursScreen({super.key});
@@ -11,155 +19,119 @@ class CoursScreen extends StatefulWidget {
 }
 
 class _CoursScreenState extends State<CoursScreen> {
-  late List<Cours> _cours;
-  late List<Map<String, dynamic>> _filieres;
-  late List<Map<String, dynamic>> _enseignants;
-  int _prochainId = 1000;
+  final _service = GestionService();
 
-  @override
-  void initState() {
-    super.initState();
-    // TODO: GET /cours, GET /filieres, GET /enseignants (gestion_service)
-    _cours = coursFactices.map(Cours.fromJson).toList();
-    _filieres = filieresFactices.map((e) => Map<String, dynamic>.from(e)).toList();
-    _enseignants =
-        enseignantsFactices.map((e) => Map<String, dynamic>.from(e)).toList();
-  }
+  Future<_Donnees> _charger() async => (
+        cours: await _service.getCours(),
+        filieres: await _service.getFilieres(),
+        enseignants: await _service.getEnseignants(),
+      );
 
-  String? _lire(List<Map<String, dynamic>> liste, int? id, String cle) {
-    for (final e in liste) {
-      if (e['id'] == id) return e[cle] as String?;
-    }
-    return null;
-  }
+  Future<void> _formulaire(
+    _Donnees donnees,
+    Future<void> Function() recharger, [
+    Cours? existant,
+  ]) async {
+    var code = existant?.code ?? '';
+    var intitule = existant?.intitule ?? '';
+    var filiereId = existant?.filiereId;
+    var enseignantId = existant?.enseignantId;
 
-  Future<void> _formulaire({Cours? existant}) async {
-    final code = TextEditingController(text: existant?.code ?? '');
-    final intitule = TextEditingController(text: existant?.intitule ?? '');
-    int? filiereId = existant?.filiereId;
-    int? enseignantId = existant?.enseignantId;
-    final cle = GlobalKey<FormState>();
-
-    String? obligatoire(String? v) =>
-        (v == null || v.trim().isEmpty) ? 'Obligatoire' : null;
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(existant == null ? 'Nouveau cours' : 'Modifier le cours'),
-        content: Form(
-          key: cle,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: code,
-                  decoration: const InputDecoration(labelText: 'Code'),
-                  validator: obligatoire,
-                ),
-                TextFormField(
-                  controller: intitule,
-                  decoration: const InputDecoration(labelText: 'Intitulé'),
-                  validator: obligatoire,
-                ),
-                DropdownButtonFormField<int>(
-                  initialValue: filiereId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Filière'),
-                  items: [
-                    for (final f in _filieres)
-                      DropdownMenuItem(
-                          value: f['id'] as int,
-                          child: Text(f['nom'] as String)),
-                  ],
-                  onChanged: (v) => filiereId = v,
-                  validator: (v) => v == null ? 'Obligatoire' : null,
-                ),
-                DropdownButtonFormField<int>(
-                  initialValue: enseignantId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Enseignant'),
-                  items: [
-                    for (final e in _enseignants)
-                      DropdownMenuItem(
-                          value: e['id'] as int,
-                          child: Text(e['name'] as String)),
-                  ],
-                  onChanged: (v) => enseignantId = v,
-                  validator: (v) => v == null ? 'Obligatoire' : null,
-                ),
-              ],
-            ),
-          ),
+    final ok = await DialogueFormulaire(
+      titre: existant == null ? 'Nouveau cours' : 'Modifier le cours',
+      refus: const {'code': 'Ce code est déjà utilisé par un autre cours.'},
+      champs: (_) => [
+        TextFormField(
+          initialValue: code,
+          maxLength: 30,
+          decoration: const InputDecoration(labelText: 'Code', counterText: ''),
+          onChanged: (v) => code = v,
+          validator: obligatoire,
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler')),
-          FilledButton(
-            onPressed: () {
-              if (cle.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
-    );
+        TextFormField(
+          initialValue: intitule,
+          maxLength: 255,
+          decoration:
+              const InputDecoration(labelText: 'Intitulé', counterText: ''),
+          onChanged: (v) => intitule = v,
+          validator: obligatoire,
+        ),
+        _liste('Filière', donnees.filieres, filiereId, (v) => filiereId = v),
+        _liste('Enseignant', donnees.enseignants, enseignantId,
+            (v) => enseignantId = v),
+      ],
+      onEnregistrer: () => _service.enregistrerCours(existant?.id, {
+        'code': code.trim(),
+        'intitule': intitule.trim(),
+        'filiere_id': filiereId,
+        'enseignant_id': enseignantId,
+      }),
+    ).ouvrir(context);
 
-    if (ok != true) return;
-
-    final c = Cours(
-      id: existant?.id ?? _prochainId++,
-      code: code.text.trim(),
-      intitule: intitule.text.trim(),
-      filiereId: filiereId,
-      filiereNom: _lire(_filieres, filiereId, 'nom'),
-      enseignantId: enseignantId,
-      enseignantNom: _lire(_enseignants, enseignantId, 'name'),
-    );
-
-    // TODO: POST /cours ou PUT /cours/{id} avec c.toJson()
-    setState(() {
-      if (existant == null) {
-        _cours.add(c);
-      } else {
-        final i = _cours.indexWhere((x) => x.id == existant.id);
-        _cours[i] = c;
-      }
-    });
+    if (ok) await recharger();
   }
 
-  Future<void> _supprimer(Cours c) async {
-    final ok = await confirmer(context, 'Supprimer le cours ?',
-        '${c.code} – ${c.intitule} sera supprimé.');
-    if (!ok) return;
-    // TODO: DELETE /cours/{id} (409 si le cours a déjà des séances)
-    setState(() => _cours.removeWhere((x) => x.id == c.id));
+  Widget _liste(String titre, List<Choix> choix, int? valeur,
+      ValueChanged<int?> onChanged) {
+    return DropdownButtonFormField<int>(
+      initialValue: valeur,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: titre),
+      items: [
+        for (final c in choix)
+          DropdownMenuItem(
+            value: c.id,
+            child: Text(c.nom, overflow: TextOverflow.ellipsis),
+          ),
+      ],
+      onChanged: onChanged,
+      validator: obligatoire,
+    );
+  }
+
+  Future<void> _supprimer(Cours c, Future<void> Function() recharger) async {
+    final ok = await confirmer(
+        context, 'Supprimer le cours ?', '${c.titre} sera supprimé.');
+    if (!ok || !mounted) return;
+    if (await executer(context, () => _service.supprimerCours(c.id),
+        succes: 'Cours supprimé.')) {
+      await recharger();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cours')),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _formulaire(),
+    return PageChargee(
+      titre: 'Cours',
+      charger: _charger,
+      bouton: (donnees, recharger) => FloatingActionButton(
+        onPressed: () => _formulaire(donnees, recharger),
+        tooltip: 'Nouveau cours',
         child: const Icon(Icons.add),
       ),
-      body: _cours.isEmpty
-          ? const Center(child: Text('Aucun cours'))
+      corps: (donnees, recharger) => donnees.cours.isEmpty
+          ? const ListeVide('Aucun cours. Ajoute-les ou importe l\'emploi du temps.')
           : ListView.builder(
-              itemCount: _cours.length,
-              itemBuilder: (context, i) {
-                final c = _cours[i];
-                return ListTile(
-                  title: Text('${c.code} – ${c.intitule}'),
-                  subtitle: Text(
-                      '${c.filiereNom ?? '-'} • ${c.enseignantNom ?? '-'}'),
-                  onTap: () => _formulaire(existant: c),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _supprimer(c),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
+              itemCount: donnees.cours.length,
+              itemBuilder: (_, i) {
+                final c = donnees.cours[i];
+                return Card(
+                  color: Colors.white,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    title: Text(c.titre,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text([
+                      '${c.filiereNom ?? '–'} • ${c.enseignantNom ?? '–'}',
+                      for (final creneau in c.creneaux) creneau.texte,
+                    ].join('\n')),
+                    onTap: () => _formulaire(donnees, recharger, c),
+                    trailing: IconButton(
+                      tooltip: 'Supprimer',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _supprimer(c, recharger),
+                    ),
                   ),
                 );
               },

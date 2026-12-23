@@ -3,6 +3,13 @@ String _deux(int n) => n.toString().padLeft(2, '0');
 /// 22/12/2026
 String formatDate(DateTime d) => '${_deux(d.day)}/${_deux(d.month)}/${d.year}';
 
+/// 22/12
+String formatJour(DateTime d) => '${_deux(d.day)}/${_deux(d.month)}';
+
+/// 22/12/2026, 08:00 - 10:00
+String formatCreneau(DateTime debut, DateTime fin) =>
+    '${formatDate(debut)}, ${formatHeure(debut)} - ${formatHeure(fin)}';
+
 /// 08:05
 String formatHeure(DateTime d) => '${_deux(d.hour)}:${_deux(d.minute)}';
 

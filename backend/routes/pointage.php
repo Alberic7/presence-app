@@ -9,6 +9,7 @@ Route::middleware(['auth:sanctum', 'otp', 'throttle:30,1'])->group(function () {
     Route::get('seances', [SeanceController::class, 'index']);
 
     Route::middleware('role:enseignant')->group(function () {
+        Route::post('seances', [SeanceController::class, 'store']);
         Route::post('seances/{seance}/ouvrir', [SeanceController::class, 'ouvrir']);
         Route::get('seances/{seance}/qr', [SeanceController::class, 'qr']);
         Route::post('seances/{seance}/fermer', [SeanceController::class, 'fermer']);

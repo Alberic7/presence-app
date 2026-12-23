@@ -1,3 +1,5 @@
+import 'creneau.dart';
+
 class Cours {
   final int id;
   final String code;
@@ -6,6 +8,7 @@ class Cours {
   final String? filiereNom;
   final int? enseignantId;
   final String? enseignantNom;
+  final List<Creneau> creneaux;
 
   const Cours({
     required this.id,
@@ -15,6 +18,7 @@ class Cours {
     this.filiereNom,
     this.enseignantId,
     this.enseignantNom,
+    this.creneaux = const [],
   });
 
   factory Cours.fromJson(Map<String, dynamic> json) {
@@ -31,14 +35,12 @@ class Cours {
       enseignantId: json['enseignant_id'] as int? ??
           (enseignant is Map ? enseignant['id'] as int? : null),
       enseignantNom: enseignant is Map ? enseignant['name'] as String? : null,
+      creneaux: [
+        for (final c in json['creneaux'] as List? ?? [])
+          Creneau.fromJson(c as Map<String, dynamic>),
+      ],
     );
   }
 
-  /// Corps à envoyer pour POST /cours et PUT /cours/{id}
-  Map<String, dynamic> toJson() => {
-        'code': code,
-        'intitule': intitule,
-        'filiere_id': filiereId,
-        'enseignant_id': enseignantId,
-      };
+  String get titre => '$code – $intitule';
 }

@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
-import '../../data/donnees_factices.dart';
 import '../../models/salle.dart';
+import '../../services/gestion_service.dart';
+import '../../widgets/dialogue_formulaire.dart';
 import '../../widgets/dialogues.dart';
+import '../../widgets/page_chargee.dart';
 
+/// Seul le nom se saisit : le serveur donne à la salle la position de l'ENEAM.
 class SallesScreen extends StatefulWidget {
   const SallesScreen({super.key});
 
@@ -11,99 +14,71 @@ class SallesScreen extends StatefulWidget {
 }
 
 class _SallesScreenState extends State<SallesScreen> {
-  late List<Salle> _salles;
-  int _prochainId = 1000;
+  final _service = GestionService();
 
-  @override
-  void initState() {
-    super.initState();
-    // TODO: GET /salles (gestion_service)
-    _salles = sallesFactices.map(Salle.fromJson).toList();
-  }
+  Future<void> _formulaire(Future<void> Function() recharger,
+      [Salle? existante]) async {
+    var nom = existante?.nom ?? '';
 
-  Future<void> _formulaire({Salle? existante}) async {
-    final nom = TextEditingController(text: existante?.nom ?? '');
-    final cle = GlobalKey<FormState>();
-
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(existante == null ? 'Nouvelle salle' : 'Modifier la salle'),
-        content: Form(
-          key: cle,
-          child: TextFormField(
-            controller: nom,
-            decoration: const InputDecoration(labelText: 'Nom de la salle'),
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Obligatoire' : null,
-          ),
+    final ok = await DialogueFormulaire(
+      titre: existante == null ? 'Nouvelle salle' : 'Modifier la salle',
+      refus: const {'nom': 'Une salle porte déjà ce nom.'},
+      champs: (_) => [
+        TextFormField(
+          initialValue: nom,
+          maxLength: 255,
+          decoration: const InputDecoration(
+              labelText: 'Nom de la salle', counterText: ''),
+          onChanged: (v) => nom = v,
+          validator: obligatoire,
         ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler')),
-          FilledButton(
-            onPressed: () {
-              if (cle.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
-    );
+      ],
+      onEnregistrer: () =>
+          _service.enregistrerSalle(existante?.id, {'nom': nom.trim()}),
+    ).ouvrir(context);
 
-    if (ok != true) return;
-
-    final s = Salle(
-      id: existante?.id ?? _prochainId++,
-      nom: nom.text.trim(),
-      latitude: existante?.latitude ?? 6.3643,
-      longitude: existante?.longitude ?? 2.4085,
-      rayon: existante?.rayon ?? 120,
-    );
-
-    // TODO: POST /salles ou PUT /salles/{id} avec s.toJson()
-    setState(() {
-      if (existante == null) {
-        _salles.add(s);
-      } else {
-        final i = _salles.indexWhere((x) => x.id == existante.id);
-        _salles[i] = s;
-      }
-    });
+    if (ok) await recharger();
   }
 
-  Future<void> _supprimer(Salle s) async {
+  Future<void> _supprimer(Salle s, Future<void> Function() recharger) async {
     final ok = await confirmer(
         context, 'Supprimer la salle ?', '${s.nom} sera supprimée.');
-    if (!ok) return;
-    // TODO: DELETE /salles/{id}
-    setState(() => _salles.removeWhere((x) => x.id == s.id));
+    if (!ok || !mounted) return;
+    if (await executer(context, () => _service.supprimerSalle(s.id),
+        succes: 'Salle supprimée.')) {
+      await recharger();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Salles')),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _formulaire(),
+    return PageChargee(
+      titre: 'Salles',
+      charger: _service.getSalles,
+      bouton: (_, recharger) => FloatingActionButton(
+        onPressed: () => _formulaire(recharger),
+        tooltip: 'Nouvelle salle',
         child: const Icon(Icons.add),
       ),
-      body: _salles.isEmpty
-          ? const Center(child: Text('Aucune salle'))
+      corps: (salles, recharger) => salles.isEmpty
+          ? const ListeVide('Aucune salle.')
           : ListView.builder(
-              itemCount: _salles.length,
-              itemBuilder: (context, i) {
-                final s = _salles[i];
-                return ListTile(
-                  leading: const Icon(Icons.meeting_room),
-                  title: Text(s.nom),
-                  subtitle: Text(
-                      'Zone : ${s.rayon?.toStringAsFixed(0) ?? '-'} m autour de l\'ENEAM'),
-                  onTap: () => _formulaire(existante: s),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _supprimer(s),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
+              itemCount: salles.length,
+              itemBuilder: (_, i) {
+                final s = salles[i];
+                return Card(
+                  color: Colors.white,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    leading: const Icon(Icons.meeting_room),
+                    title: Text(s.nom),
+                    onTap: () => _formulaire(recharger, s),
+                    trailing: IconButton(
+                      tooltip: 'Supprimer',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => _supprimer(s, recharger),
+                    ),
                   ),
                 );
               },

@@ -1,4 +1,6 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
+import '../core/formats.dart';
 
 class BarreItem {
   final String label;
@@ -10,10 +12,16 @@ class BarreItem {
     required this.valeur,
     required this.texte,
   });
+
+  /// Barre d'un taux en %, « – » sans séance terminée.
+  BarreItem.taux(this.label, num? taux, {String? detail})
+      : valeur = taux?.toDouble(),
+        texte = detail == null
+            ? formatTaux(taux)
+            : '$detail\n${formatTaux(taux)}';
 }
 
-/// Barres horizontales simples (sans package).
-/// TODO: remplacer ou compléter par fl_chart quand il sera ajouté.
+/// Barres horizontales, pour comparer des éléments au nom long.
 class BarresHorizontales extends StatelessWidget {
   final String titre;
   final List<BarreItem> items;
@@ -36,6 +44,8 @@ class BarresHorizontales extends StatelessWidget {
     }
 
     return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -76,6 +86,113 @@ class BarresHorizontales extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Barres verticales, pour suivre une valeur dans le temps. Un appui sur une
+/// barre affiche son texte.
+class BarresVerticales extends StatelessWidget {
+  final String titre;
+  final List<BarreItem> items;
+  final double? max;
+
+  const BarresVerticales({
+    super.key,
+    required this.titre,
+    required this.items,
+    this.max,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(titre,
+                style:
+                    const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+            if (items.isEmpty)
+              const Text('Aucune donnée')
+            else
+              SizedBox(height: 190, child: _graphique(context)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _graphique(BuildContext context) {
+    Widget etiquette(String texte) => Text(
+          texte,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 10),
+        );
+    final plusHaute = items.fold(
+        0.0, (m, i) => (i.valeur ?? 0) > m ? i.valeur! : m);
+    final haut = max ?? (plusHaute < 4 ? 4.0 : plusHaute);
+    final pas = (haut / 4).ceilToDouble();
+
+    return BarChart(
+      BarChartData(
+        maxY: haut,
+        minY: 0,
+        borderData: FlBorderData(show: false),
+        gridData: FlGridData(drawVerticalLine: false, horizontalInterval: pas),
+        barTouchData: BarTouchData(
+          touchTooltipData: BarTouchTooltipData(
+            fitInsideVertically: true,
+            fitInsideHorizontally: true,
+            getTooltipItem: (_, i, _, _) => BarTooltipItem(
+              items[i].texte,
+              const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ),
+        titlesData: FlTitlesData(
+          topTitles: const AxisTitles(),
+          rightTitles: const AxisTitles(),
+          leftTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 30,
+              interval: pas,
+              getTitlesWidget: (v, _) => etiquette('${v.toInt()}'),
+            ),
+          ),
+          bottomTitles: AxisTitles(
+            sideTitles: SideTitles(
+              showTitles: true,
+              reservedSize: 30,
+              getTitlesWidget: (v, _) => Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: etiquette(items[v.toInt()].label),
+              ),
+            ),
+          ),
+        ),
+        barGroups: [
+          for (final (i, item) in items.indexed)
+            BarChartGroupData(
+              x: i,
+              barRods: [
+                BarChartRodData(
+                  toY: item.valeur ?? 0,
+                  width: 16,
+                  color: Theme.of(context).colorScheme.primary,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(4)),
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }

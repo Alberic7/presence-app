@@ -33,7 +33,6 @@ rectangle "Plateforme de gestion des présences" {
   usecase "Ouvrir une séance" as Ouvrir
   usecase "Afficher le code QR" as Qr
   usecase "Voir les présences en direct" as Direct
-  usecase "Repérer les pointages suspects" as Suspects
   usecase "Clôturer une séance" as Fermer
 }
 
@@ -65,5 +64,4 @@ Pointer ..> Scan : <<include>>
 Pointer ..> Gps : <<include>>
 Pointer ..> Local : <<include>>
 Ouvrir ..> Qr : <<include>>
-Suspects ..> Direct : <<extend>>
 @enduml

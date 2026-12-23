@@ -1,4 +1,6 @@
-# API : connexion, pointage, gestion, import, export et tableaux de bord
+# API de la plateforme de gestion des présences
+
+Ce document décrit toutes les routes du serveur (`backend/routes/api.php` et `backend/routes/pointage.php`).
 
 Toutes les routes commencent par `/api`. Envoyer `Accept: application/json` et, sauf pour `/login`,
 `Authorization: Bearer <token>`.
@@ -34,7 +36,9 @@ Après 5 échecs, le compte est bloqué 15 minutes pour l'adresse IP concernée 
 | `GET /seances/{id}/qr` | enseignant du cours | aucun | `{ contenu, expire_dans }` |
 | `POST /seances/{id}/fermer` | enseignant du cours | aucun | séance |
 | `GET /seances/{id}/presences` | admin, enseignant du cours | aucun | `{ seance, total, presents, etudiants }`, absents compris |
+| `GET /mes-presences` | étudiant | aucun | ses 100 dernières présences, de la plus récente à la plus ancienne : `[ { id, seance_id, cours, debut, pointee_a } ]` |
 | `POST /appareils` | étudiant | `identifiant` | appareil lié au compte |
+| `DELETE /users/{id}/appareil` | admin | aucun | 204 ; le prochain téléphone connecté sera enregistré à la place |
 | `POST /seances/{id}/pointer` | étudiant inscrit | `qr`, `latitude`, `longitude`, `precision`, et l'en-tête `X-Appareil-Id` | 201, présence |
 
 - **Enseignant (P4)** : transformer `contenu` en QR (`qr_flutter`), puis rappeler la route après `expire_dans` secondes
@@ -42,6 +46,10 @@ Après 5 échecs, le compte est bloqué 15 minutes pour l'adresse IP concernée 
 - **Étudiant (P3)** : envoyer dans `qr` le texte scanné (`mobile_scanner`), sans le modifier. Un ancien QR reste accepté
   30 secondes après le changement.
 - Création refusée : 409 si le cours a déjà une séance non fermée à cette heure, 422 si `fin` est passée ou avant `debut`.
+- `GET /seances/{id}/presences` : `seance` contient `{ id, cours, debut, fin }` et chaque ligne de `etudiants`
+  `{ id, nom, present, pointee_a }`, avec `pointee_a` à `null` pour un absent.
+- `POST /appareils` peut être refait sans effet avec le même identifiant. Il répond 403 si le compte est déjà lié à un autre
+  téléphone, ou si ce téléphone est lié à un autre compte.
 - Refus du pointage : 403 (non inscrit ou appareil non reconnu), 409 (séance non ouverte ou terminée, présence déjà
   enregistrée), 422 (QR invalide ou expiré, position hors zone ou précision de plus de 50 m).
 
@@ -61,7 +69,7 @@ Chaque ressource suit le même schéma : `GET /x` (liste), `POST /x`, `GET /x/{i
   `POST /seances/{id}/ouvrir` n'a donc plus besoin de `latitude`, `longitude` ni `rayon`.
 - Changer le mot de passe d'un étudiant ferme ses connexions en cours.
 
-Listes de choix pour le formulaire de cours (admin) : `GET /filieres` et `GET /enseignants`.
+Listes de choix pour le formulaire de cours (admin) : `GET /filieres` (`id`, `nom`) et `GET /enseignants` (`id`, `name`, `email`).
 
 ## Import de l'emploi du temps
 
@@ -109,6 +117,9 @@ Les heures sont affichées dans le fuseau `FUSEAU_AFFICHAGE` du `.env` (`Africa/
 | 409 | Action impossible dans l'état actuel, par exemple supprimer un cours qui a des séances |
 | 422 | Champs invalides, détail dans `errors` |
 | 429 | Trop de requêtes |
+
+Limites par minute : 20 essais sur `/login`, 10 sur `/otp/...`, 30 sur les routes de séances, de pointage, de présences et
+d'appareils, 60 sur la gestion, l'import, l'export et les tableaux de bord.
 
 ## Installation
 

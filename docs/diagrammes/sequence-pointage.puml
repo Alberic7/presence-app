@@ -1,0 +1,59 @@
+@startuml
+title Séquence du pointage sécurisé (version 2)
+skinparam shadowing false
+
+actor "Enseignant" as P
+actor "Étudiant" as E
+participant "App Flutter" as App
+participant "API Laravel" as Api
+participant "QrService" as Qr
+participant "PointageService" as Pointage
+participant "GeoService" as Geo
+database "MySQL" as Bd
+
+== Ouverture de la séance ==
+P -> App : Ouvre la séance
+App -> Api : POST /seances/{id}/ouvrir
+Api -> Bd : Séance ouverte
+loop toutes les 2 minutes
+  App -> Api : GET /seances/{id}/qr
+  Api -> Qr : générer (signé, propre à la séance)
+  Qr --> Api : code QR
+  Api --> App : code QR
+  App --> P : Affiche le QR (qr_flutter)
+end
+
+== Connexion de l'étudiant ==
+E -> App : Mot de passe
+App -> Api : POST /login
+Api --> App : jeton Sanctum (accès limité)
+Api -> E : Code OTP par e-mail
+E -> App : Saisit l'OTP
+App -> Api : POST /otp/verify
+Api --> App : nouveau jeton (accès complet)
+
+== Pointage ==
+E -> App : Choisit le cours, scanne le QR
+App -> App : Relève la position (geolocator)
+App -> E : Demande empreinte, visage ou code
+E --> App : Vérification locale réussie
+App -> Api : POST /seances/{id}/pointer\n(qr, latitude, longitude, precision)\nen-tête X-Appareil-Id
+Api -> Bd : Jeton complet (OTP vérifié) ?
+Api -> Bd : Appareil enregistré pour ce compte ?
+Api -> Bd : Étudiant inscrit au cours ?
+Api -> Pointage : pointer(étudiant, séance, données)
+Pointage -> Pointage : Séance ouverte, heure de fin non passée ?
+Pointage -> Qr : QR valide, propre à la séance, récent ?
+Pointage -> Geo : distance à l'ENEAM (Haversine) <= 120 m, précision <= 50 m ?
+Pointage -> Bd : Déjà pointé pour cette séance ?
+alt Toutes les conditions sont vraies
+  Pointage -> Bd : INSERT presence
+  Pointage -> Bd : INSERT audit_log (accepté)
+  Api --> App : 201 Pointage enregistré
+  App --> E : Confirmation
+else Une condition échoue (contrôle arrêté à la première)
+  Api -> Bd : INSERT audit_log (refusé + motif : appareil, inscription,\nseance, qr, position ou doublon)
+  Api --> App : Refus et message
+  App --> E : Message d'erreur
+end
+@enduml
